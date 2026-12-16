@@ -8,6 +8,8 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import SearchResults from './SearchResults'
 import { useMyList } from '@/myList'
 import { MdFavorite } from 'react-icons/md'
+import { signIn, signOut, useSession } from 'next-auth/react'
+import { FcGoogle } from 'react-icons/fc'
 
 const MENU_CLASS = `
 py-2
@@ -35,6 +37,7 @@ export default function Header() {
 
   const searchRef = useRef<HTMLInputElement>(null)
   const { list: myList } = useMyList()
+  const { data: session, status: authStatus } = useSession()
 
   const goToSearchPage = () => {
     if (keyword) {
@@ -194,6 +197,37 @@ const getMenuClass = (path: string) => {
             ''
           )}
         </div>
+
+        {/* account */}
+        {authStatus === 'authenticated' ? (
+          <div className="flex items-center gap-2">
+            {session.user?.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={session.user.image}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="size-8 rounded-full ring-1 ring-white/30"
+              />
+            )}
+            <button
+              onClick={() => signOut()}
+              title={session.user?.email ?? undefined}
+              className="whitespace-nowrap rounded-md px-2 py-1 text-sm opacity-80 hover:bg-primary hover:opacity-100"
+            >
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => signIn('google')}
+            disabled={authStatus === 'loading'}
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-black transition hover:bg-white/85 disabled:opacity-50"
+          >
+            <FcGoogle size={18} />
+            Sign in
+          </button>
+        )}
       </Container>
     </div>
   )

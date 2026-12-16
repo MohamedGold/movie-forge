@@ -8,6 +8,13 @@ import { getGenres } from '@/api/tmdb-api'
 import { MediaType } from '@/types'
 import { Genre } from '@/interfaces'
 import { FaArrowUp } from 'react-icons/fa'
+import { SessionProvider } from 'next-auth/react'
+import { useMyListSync } from '@/myList'
+
+function MyListSync() {
+  useMyListSync()
+  return null
+}
 
 type Genres = {
   [key in MediaType]: Genre[]
@@ -81,7 +88,9 @@ export default function RootLayout({
   }
 
   return (
+    <SessionProvider>
     <GlobalContext.Provider value={{ genres }}>
+      <MyListSync />
       <Header />
       <main className="pb-[65px]   ">{children}</main>
       <Footer />
@@ -99,6 +108,7 @@ export default function RootLayout({
         <FaArrowUp size={25} />
       </button>
     </GlobalContext.Provider>
+    </SessionProvider>
   )
 }
 
