@@ -1,49 +1,91 @@
-@import 'slick-carousel/slick/slick.css';
-@import 'slick-carousel/slick/slick-theme.css';
-
-.slick-prev {
-  left: 0;
-  z-index: 10;
+/* Arrows: small round glass buttons at the edges */
+.swiper-button-prev,
+.swiper-button-next {
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 9999px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+  transition: background-color 0.2s, opacity 0.2s;
 }
 
-
-
-
-.slick-next {
-  right: 0;
-  z-index: 10;
+.swiper-button-prev:hover,
+.swiper-button-next:hover {
+  background: #fff;
+  color: #000;
 }
 
-.slick-hero .slick-prev {
+.swiper-button-prev::after,
+.swiper-button-next::after {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.swiper-button-prev {
+  left: 2px;
+}
+
+.swiper-button-next {
+  right: 2px;
+}
+
+.swiper-button-disabled {
+  opacity: 0 !important;
+}
+
+.slick-hero .swiper-button-prev {
   left: 25px;
 }
 
-.slick-hero .slick-next {
+.slick-hero .swiper-button-next {
   right: 25px;
 }
 
-
-
-/*! ==================================== */
-
-
-
-.slick-dots li button:before {
-  font-size: 7px; 
-  color: gray; 
-  opacity: 0.5; 
+/* Hero dots sit under the slide, like before */
+.slick-hero {
+  padding-bottom: 30px;
 }
 
-.slick-dots li.slick-active button:before {
-  color: white; 
-  opacity: 1; 
+.slick-hero .swiper-pagination {
+  bottom: 0;
 }
 
-.slick-dots {
-  z-index: 12;
-  bottom: -30px; 
+.swiper-pagination-bullet {
+  width: 7px;
+  height: 7px;
+  background: gray;
+  opacity: 0.5;
 }
 
-.slick-dots li {
-  margin: 0 5px;  
+.swiper-pagination-bullet-active {
+  width: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 1;
+  transition: width 0.3s;
+}
+
+/* the "Back to first" button takes the next arrow's place at the end of a row */
+.slider-at-end .swiper-button-next {
+  display: none;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translate(8px, -50%); }
+  to { opacity: 1; transform: translate(0, -50%); }
+}
+
+/* with a mouse, arrows appear only while hovering the row so they don't cover the posters; touch screens always show them */
+@media (hover: hover) {
+  .swiper-button-prev,
+  .swiper-button-next {
+    opacity: 0;
+  }
+
+  .swiper:hover .swiper-button-prev,
+  .swiper:hover .swiper-button-next {
+    opacity: 1;
+  }
 }

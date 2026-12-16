@@ -8,7 +8,7 @@ import Section from './Section'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Card from './Card'
 import { discover, getTopRated, search, getGenres } from '@/api/tmdb-api'
-import { tmdbImageSrc } from '@/utilts'
+import { genreChipClass, tmdbImageSrc } from '@/utilts'
 
 const useQuery = () => {
   const params = useSearchParams()
@@ -150,6 +150,21 @@ export default function Catalog(props: Props) {
     )
   }
 
+  const applyGenres = (ids: string[]) => {
+    setSelectedGenres(ids)
+    setTemporarySelectedGenres(ids)
+    setCurrentPage(1)
+    setIsFilterOpen(false)
+    sessionStorage.setItem(`${scrollKey}-selectedGenres`, JSON.stringify(ids))
+    sessionStorage.setItem(`${scrollKey}-temporarySelectedGenres`, JSON.stringify(ids))
+    // مسح جميع الـ scroll position من sessionStorage
+    Object.keys(sessionStorage).forEach((key) => {
+      if (key.startsWith(`${scrollKey}-scrollPosition-`)) {
+        sessionStorage.removeItem(key)
+      }
+    })
+  }
+
   const handleOutsideClick = (event: MouseEvent) => {
     if (modalRef.current && !modalRef.current.contains(event.target as Node)) {
       setIsFilterOpen(false)
@@ -248,7 +263,7 @@ export default function Catalog(props: Props) {
           key={i}
           className={`px-3 py-1 border mx-1 ${
             currentPage === i
-              ? 'bg-primary text-yellow-300 font-bold border-white/60'
+              ? 'bg-white text-black font-bold border-white'
               : 'bg-body text-white border-white/60 hover:border-transparent transition-all duration-200'
           }`}
           onClick={() => handlePageChange(i)}
@@ -280,26 +295,33 @@ export default function Catalog(props: Props) {
             className="px-4 py-2 mt-5 bg-primary border tracking-wide hover:bg-blue-900 border-white/50 text-white rounded-lg"
             onClick={() => setIsFilterOpen(true)}
           >
-            Filter
+            Filter{selectedGenres.length > 0 && ` (${selectedGenres.length})`}
           </button>
           <button
+            hidden={selectedGenres.length === 0}
             className="px-4 py-2 mt-5 bg-header border border-white/50 hover:bg-red-800 transition-all  text-white rounded-lg"
-            onClick={() => {
-              setTemporarySelectedGenres([])
-              setSelectedGenres([])
-              setCurrentPage(1)
-              sessionStorage.removeItem(`${scrollKey}-selectedGenres`)
-              sessionStorage.removeItem(`${scrollKey}-temporarySelectedGenres`)
-              // مسح جميع الـ scroll position من sessionStorage
-              Object.keys(sessionStorage).forEach((key) => {
-                if (key.startsWith(`${scrollKey}-scrollPosition-`)) {
-                  sessionStorage.removeItem(key)
-                }
-              })
-            }}
+            onClick={() => applyGenres([])}
           >
             Clear All Filters
           </button>
+        </div>
+      )}
+
+      {/* the active filter has to be visible, or a filtered list looks like a broken one */}
+      {selectedGenres.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 px-3 text-sm">
+          <span className="opacity-70">Filtered by:</span>
+          {selectedGenres.map((id) => (
+            <button
+              key={id}
+              onClick={() => applyGenres(selectedGenres.filter((g) => g !== id))}
+              className={`${genreChipClass(Number(id))} flex items-center gap-1 hover:opacity-80`}
+              aria-label={`Remove ${genres.find((g) => String(g.id) === id)?.name} filter`}
+            >
+              {genres.find((g) => String(g.id) === id)?.name ?? id}
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
         </div>
       )}
 
@@ -316,10 +338,10 @@ export default function Catalog(props: Props) {
                 <button
                   key={String(genre.id)}
                   onClick={() => handleGenreSelect(genre.id)}
-                  className={`px-4 py-2 border rounded-lg ${
+                  className={`px-4 py-2 rounded-lg transition ${
                     temporarySelectedGenres.includes(String(genre.id))
-                      ? 'bg-yellow-500 text-black font-semibold'
-                      : 'bg-header'
+                      ? genreChipClass(genre.id)
+                      : 'bg-header ring-1 ring-white/20 hover:ring-white/50'
                   }`}
                 >
                   {genre.name}
@@ -347,17 +369,7 @@ export default function Catalog(props: Props) {
               </button>
               <button
                 className="px-4 py-2 bg-green-700 text-white rounded-lg"
-                onClick={() => {
-                  setSelectedGenres(temporarySelectedGenres)
-                  setCurrentPage(1)
-                  setIsFilterOpen(false)
-                  // مسح جميع الـ scroll position من sessionStorage
-                  Object.keys(sessionStorage).forEach((key) => {
-                    if (key.startsWith(`${scrollKey}-scrollPosition-`)) {
-                      sessionStorage.removeItem(key)
-                    }
-                  })
-                }}
+                onClick={() => applyGenres(temporarySelectedGenres)}
               >
                 Find
               </button>
@@ -402,6 +414,7 @@ export default function Catalog(props: Props) {
                       onClick={() => {
                         router.push(`/${film.mediaType}/${film.id}`)
                       }}
+                      film={film}
                       imageSrc={tmdbImageSrc(film.posterPath)}
                       title={film.title}
                       rating={film.rating}

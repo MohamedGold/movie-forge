@@ -6,11 +6,18 @@ import { useState } from 'react'
 
 interface Props extends CustomComponentProps {
   src: string
+  fallbackSrc?: string
   alt?: string
 }
 
 export default function Image(props: Props) {
   const [imageError, setImageError] = useState(false)
+  const [useFallback, setUseFallback] = useState(false)
+
+  const onFail = () => {
+    if (props.fallbackSrc && !useFallback) setUseFallback(true)
+    else setImageError(true)
+  }
 
   return (
     <div
@@ -19,18 +26,22 @@ export default function Image(props: Props) {
         props.className
       )}
     >
-      {/* img */}
       {props.src && !imageError ? (
         <img
-          src={props.src}
+          src={useFallback ? props.fallbackSrc : props.src}
           alt={props.alt || ''}
           className="w-full h-full object-cover"
           loading="lazy"
-          onError={() => setImageError(true)} // في حالة فشل تحميل الصورة
+          draggable={false}
+          onError={onFail}
+          // YouTube answers a missing maxresdefault with a 120x90 placeholder instead of an error
+          onLoad={(e) => {
+            if (props.fallbackSrc && e.currentTarget.naturalWidth <= 120) onFail()
+          }}
         />
       ) : (
         <div className="flex flex-1 w-[100px] mx-auto items-center justify-center h-full">
-          <ImageSrc className=" " src={Notfound} alt="Image not found" />
+          <ImageSrc src={Notfound} alt="Image not found" />
         </div>
       )}
     </div>

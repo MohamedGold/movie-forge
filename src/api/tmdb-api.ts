@@ -1,4 +1,4 @@
-import { Cast, Episode, Film, Genre, Season, Trailer } from '@/interfaces'
+import { Cast, Episode, Film, Genre, Person, Season, Trailer } from '@/interfaces'
 import { MediaType } from '@/types'
 import { formatResult } from '@/utilts'
 import axios, { AxiosResponse } from 'axios'
@@ -142,6 +142,43 @@ export const getTopRated = async (
   }
 }
 
+// How many query words appear in the title; 'avenger' counts for 'avengers' (prefix match)
+export const matchScore = (title: string, words: string[]) => {
+  const titleWords = title.toLowerCase().split(/[^a-z0-9\u00c0-\u024f\u0600-\u06ff]+/)
+  return words.filter((w) =>
+    titleWords.some((t) => t.startsWith(w.toLowerCase()))
+  ).length
+}
+
+// TMDB only matches whole words, so "avenger doomsday" finds nothing.
+// Fallback: search each word on its own and rank the merged results by how many words they match.
+const searchByWords = async (words: string[]): Promise<Film[]> => {
+  const keywords = words.filter((w) => w.length >= 3).slice(0, 4)
+  const responses = await Promise.all(
+    keywords.map((w) =>
+      axiosClient
+        .get<{ results: any[] }>('/search/multi', { params: { query: w } })
+        .then((r) => r.data.results)
+        .catch(() => [])
+    )
+  )
+
+  const seen = new Set<string>()
+  return responses
+    .flat()
+    .filter((r) => {
+      const key = `${r.media_type}-${r.id}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .map((r) => ({ r, score: matchScore(r.title || r.name || '', keywords) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || b.r.popularity - a.r.popularity)
+    .slice(0, 20)
+    .map(({ r }) => formatResult(r))
+}
+
 export const search = async (
   query: string,
   page = 1
@@ -164,6 +201,12 @@ export const search = async (
         page,
       },
     })
+
+    const words = query.trim().split(/\s+/)
+    if (data.total_results === 0 && page === 1 && words.length > 1) {
+      const films = await searchByWords(words)
+      return { totalPages: 1, totalResults: films.length, films }
+    }
 
     return {
       totalPages: data.total_pages,
@@ -378,3 +421,45 @@ export const discover = async (
   }
 }
 
+// TMDB TV genres: News, Reality, Talk
+const NOT_ACTING_GENRES = [10763, 10764, 10767]
+
+export const getPerson = async (id: number): Promise<Person | null> => {
+  try {
+    const { data } = await axiosClient.get<any>(`/person/${id}`, {
+      params: { append_to_response: 'combined_credits' },
+    })
+
+    // An actor often appears twice in the same title (several roles): keep one card per title
+    const seen = new Set<string>()
+    const credits = (data.combined_credits?.cast ?? [])
+      .filter((c: any) => c.poster_path && (c.media_type === 'movie' || c.media_type === 'tv'))
+      // guest spots on talk/news/reality shows and playing themselves are not their filmography
+      .filter((c: any) => !c.genre_ids?.some((g: number) => NOT_ACTING_GENRES.includes(g)))
+      .filter((c: any) => !/\b(self|himself|herself|themselves)\b/i.test(c.character ?? ''))
+      .filter((c: any) => {
+        const key = `${c.media_type}-${c.id}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .sort((a: any, b: any) => b.popularity - a.popularity)
+      .map((c: any) => formatResult(c))
+
+    return {
+      id: data.id,
+      name: data.name,
+      biography: data.biography,
+      birthday: data.birthday,
+      deathday: data.deathday,
+      placeOfBirth: data.place_of_birth,
+      profilePath: data.profile_path,
+      knownFor: data.known_for_department,
+      credits,
+    }
+  } catch (error) {
+    console.error(error)
+  }
+
+  return null
+}

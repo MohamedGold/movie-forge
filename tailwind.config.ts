@@ -3,10 +3,13 @@ import type { Config } from 'tailwindcss'
 import lineClamp from '@tailwindcss/line-clamp'
 
 const config: Config = {
+  // hover styles only on devices with a real pointer, so a tap on mobile doesn't leave the overlay stuck
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/*.{js,ts,jsx,tsx}', // utilts.ts holds the genre chip classes
   ],
   theme: {
     extend: {

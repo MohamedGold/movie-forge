@@ -174,22 +174,16 @@ export default function Home() {
           sliderKey="trendings-slider"
           className="slick-hero mobile:mb-6 vs:mb-6"
           autoplay={autoplay}
-          slidesToShow={1}
-          slidesToScroll={1}
           dots={true}
         >
-          {(onSwipe) =>
+          {
             trendings.map((film, i) => (
               <div key={i} className="relative">
                 {/* Card for film details */}
                 <TrendingsHero
                   film={film}
                   genresIds={film.genreIds}
-                  onClick={() => {
-                    if (!onSwipe) {
-                      goToDetailPage(film)
-                    }
-                  }}
+                  onClick={() => goToDetailPage(film)}
                 />
 
                 {/* Play Trailer Button (completely independent) */}
@@ -212,23 +206,19 @@ export default function Home() {
       {/* in theaters */}
       <Section title="In Theaters" hidden={inTheaters.length === 0}>
         <Slider sliderKey="inTheaters-slider" isMoviesCard={true}>
-          {(onSwipe) =>
+          {
             inTheaters.map((film, i) => (
               <Card
                 key={i}
-                onClick={() => {
-                  if (!onSwipe) {
-                    goToDetailPage(film)
-                  }
-                }}
+                onClick={() => goToDetailPage(film)}
                 title={film.title}
+                film={film}
                 imageSrc={tmdbImageSrc(film.posterPath)}
                 rating={film.rating} // التقييم
                 genreIds={film.genreIds} // تمرير الـ genreIds
                 views={film.views} // عدد المشاهدات
                 mediaType={film.mediaType} // تمرير نوع الوسائط (فيلم/مسلسل)
                 releaseDate={film.releaseDate}
-                onSwipe={onSwipe} // Passing the onSwipe state to Card
               ></Card>
             ))
           }
@@ -238,23 +228,19 @@ export default function Home() {
       {/* popular */}
       <Section title="What's Popular" hidden={popular.length === 0}>
         <Slider sliderKey="popular-slider" isMoviesCard={true}>
-          {(onSwipe) =>
+          {
             popular.map((film, i) => (
               <Card
                 key={i}
-                onClick={() => {
-                  if (!onSwipe) {
-                    goToDetailPage(film)
-                  }
-                }}
+                onClick={() => goToDetailPage(film)}
                 title={film.title}
+                film={film}
                 imageSrc={tmdbImageSrc(film.posterPath)}
                 rating={film.rating} // التقييم
                 genreIds={film.genreIds} // تمرير الـ genreIds
                 views={film.views} // عدد المشاهدات
                 mediaType={film.mediaType} // تمرير نوع الوسائط (فيلم/مسلسل)
                 releaseDate={film.releaseDate}
-                onSwipe={onSwipe} // Passing the onSwipe state to Card
               ></Card>
             ))
           }
@@ -270,23 +256,19 @@ export default function Home() {
         onViewMoreClick={() => router.push(`/list/top-rated-tv`)}
       >
         <Slider sliderKey="topRatedTv-slider" isMoviesCard={true}>
-          {(onSwipe) =>
+          {
             topRatedTv.map((film, i) => (
               <Card
                 key={i}
-                onClick={() => {
-                  if (!onSwipe) {
-                    goToDetailPage(film)
-                  }
-                }}
+                onClick={() => goToDetailPage(film)}
                 title={film.title}
+                film={film}
                 imageSrc={tmdbImageSrc(film.posterPath)}
                 rating={film.rating} // التقييم
                 genreIds={film.genreIds} // تمرير الـ genreIds
                 views={film.views} // عدد المشاهدات
                 mediaType={film.mediaType} // تمرير نوع الوسائط (فيلم/مسلسل)
                 releaseDate={film.releaseDate}
-                onSwipe={onSwipe} // Passing the onSwipe state to Card
               ></Card>
             ))
           }
@@ -302,23 +284,19 @@ export default function Home() {
         onViewMoreClick={() => router.push(`/list/top-rated-movies`)}
       >
         <Slider sliderKey="topRatedMovie-slider" isMoviesCard={true}>
-          {(onSwipe) =>
+          {
             topRatedMovie.map((film, i) => (
               <Card
                 key={i}
-                onClick={() => {
-                  if (!onSwipe) {
-                    goToDetailPage(film)
-                  }
-                }}
+                onClick={() => goToDetailPage(film)}
                 title={film.title}
+                film={film}
                 imageSrc={tmdbImageSrc(film.posterPath)}
                 rating={film.rating} // التقييم
                 genreIds={film.genreIds} // تمرير الـ genreIds
                 views={film.views} // عدد المشاهدات
                 mediaType={film.mediaType} // تمرير نوع الوسائط (فيلم/مسلسل)
                 releaseDate={film.releaseDate}
-                onSwipe={onSwipe} // Passing the onSwipe state to Card
               ></Card>
             ))
           }

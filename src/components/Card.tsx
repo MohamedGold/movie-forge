@@ -1,15 +1,17 @@
 
 'use client'
-import { CustomComponentProps, Film as FilmInterface } from '@/interfaces'
+import { CustomComponentProps, Film } from '@/interfaces'
+import MyListButton from './MyListButton'
 import Image from './Image'
-import { MdPlayCircleFilled, MdStar, MdVisibility } from 'react-icons/md' // أيقونة النجمة
-import { useState, useRef } from 'react'
+import { MdPlayArrow, MdStar, MdTrendingUp } from 'react-icons/md' // أيقونة النجمة
 import { useGlobalContext } from '@/app/RootLayout'
 import { MediaType } from '@/types'
-import { mergeClassName } from '@/utilts'
+import { genreChipClass, mergeClassName } from '@/utilts'
 
 interface Props extends CustomComponentProps {
   imageSrc: string
+  film?: Film // when given, the card gets a My List heart
+  fallbackSrc?: string
   title?: string
   rating?: number // إضافة التقييم
   genreIds?: number[] // IDs للتصنيفات
@@ -19,251 +21,95 @@ interface Props extends CustomComponentProps {
   mediaType: MediaType // نوع الوسائط (فيلم/مسلسل)
   releaseDate: string
   cardType?: 'default' | 'cast' | 'season' | 'trailer' // Add a cardType prop
-  onSwipe?: boolean // New prop to receive swipe state from Slider
 }
 
 export default function Card(props: Props) {
   const withPlay = props.withPlay ?? true
-  const [isLongPress, setIsLongPress] = useState(false)
-  const pressTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const startPositionRef = useRef<{ x: number; y: number } | null>(null) // Track start position
-  // const movementThreshold = 8 // Threshold for detecting a scroll instead of a click
-  // loading
-  const [loading, setLoading] = useState(true)
 
   // الحصول على التصنيفات من الـ globalContext
   const { genres } = useGlobalContext()
 
-  const handleMouseDown = (event: React.MouseEvent | React.TouchEvent) => {
-    pressTimerRef.current = setTimeout(() => setIsLongPress(true), 150)
-    const clientX =
-      (event as React.MouseEvent).clientX ||
-      (event as React.TouchEvent).touches[0].clientX
-    const clientY =
-      (event as React.MouseEvent).clientY ||
-      (event as React.TouchEvent).touches[0].clientY
-    startPositionRef.current = { x: clientX, y: clientY }
-
-    
-  }
-
-  const handleMouseUp = (event: React.MouseEvent | React.TouchEvent) => {
-    if (pressTimerRef.current) {
-      clearTimeout(pressTimerRef.current)
-      pressTimerRef.current = null
-    }
-
-    const clientX =
-      (event as React.MouseEvent).clientX ||
-      (event as React.TouchEvent).changedTouches[0].clientX
-    const clientY =
-      (event as React.MouseEvent).clientY ||
-      (event as React.TouchEvent).changedTouches[0].clientY
-
-    // Verify that the movement is minimal (indicating a click, not a scroll)
-    const startX = startPositionRef.current?.x || 0
-    const startY = startPositionRef.current?.y || 0
-    const movementThreshold = 10 // You can adjust the threshold as needed
-
-    const movedDistance = Math.sqrt(
-      Math.pow(clientX - startX, 2) + Math.pow(clientY - startY, 2)
-    )
-
-    if (
-      movedDistance < movementThreshold &&
-      !isLongPress &&
-      props.onClick &&
-      !props.onSwipe
-    ) {
-      if ((event as React.MouseEvent).button === 0) {
-        props.onClick()
-      }
-    }
-
-    setIsLongPress(false)
-  }
-
-
-
-   const handleMouseLeave = () => {
-     if (pressTimerRef.current) {
-       clearTimeout(pressTimerRef.current)
-     }
-     
-     setIsLongPress(false)
-   }
-
-   
-
   /// الحصول على أسماء التصنيفات بناءً على genreIds (عرض حد أقصى لتصنيفين)
-  const genreNames =
-    props.genreIds
-      ?.map((id) => genres[props.mediaType]?.find((g) => g.id === id)?.name)
-      .slice(0, 2) || []
+  const cardGenres = (props.genreIds ?? [])
+    .map((id) => ({ id, name: genres[props.mediaType]?.find((g) => g.id === id)?.name }))
+    .filter((g) => g.name)
+    .slice(0, 2)
 
-  
-
-  const getYear = (dateString: string) => {
-    const date = new Date(dateString)
-    return isNaN(date.getTime()) ? 'N/A' : date.getFullYear()
-  }
+  // cast, trailer and season cards show only the image
+  const hasInfo = !props.cardType || props.cardType === 'default'
+  const year = props.releaseDate ? new Date(props.releaseDate).getFullYear() || '' : ''
 
   return (
     <div
-      onMouseDown={handleMouseDown}
-      onMouseUp={handleMouseUp}
-      onTouchStart={handleMouseDown}
-      onTouchEnd={handleMouseUp}
-      onMouseLeave={handleMouseLeave}
-      // onContextMenu={handleContextMenu} // Prevent right-click context menu
+      // Slider blocks this click when it ends a swipe
+      onClick={props.onClick}
       className={mergeClassName(
-        'group mx-3 my-1.5 cursor-pointer transition-all duration-1000',
+        'group mx-3 my-1.5 cursor-pointer',
         props.className
       )}
     >
-      <div
-        className="
-          mobile:min-h-[200px]
-          vs:min-h-[200px]
-          sm:min-h-[200px]
-          lg:min-h-[333.60px] 
-          h-[200px]
-        
-  
+      <div className="mobile:min-h-[200px] vs:min-h-[200px] sm:min-h-[200px] lg:min-h-[333.60px] h-[200px] relative rounded-lg overflow-hidden ring-1 ring-white/5 transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/60 group-hover:ring-white/15">
+        <div className="h-full w-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105">
+          <Image alt="" src={props.imageSrc} fallbackSrc={props.fallbackSrc} />
+        </div>
 
-          relative
-          rounded-lg 
-          overflow-hidden
-          transition-all 
-          duration-[1500]
-          ease-in-out
-        "
-      >
-        {withPlay ? (
-          <div
-            className="
-            absolute
-            inset-0
-            flex items-center justify-center
-            transition-all 
-            duration-[1500]
-            opacity-0
-            group-hover:opacity-100
-            group-hover:delay-200
-            before:absolute
-            before:content-['']
-            before:bg-black
-            before:opacity-0
-            group-hover:before:opacity-[0.7]
-            before:inset-0
-            before:transition-all 
-            before:duration-[1500]
-            before:ease-in-out
-          "
-          >
-            <button
-              className="
-              relative z-10
-              transition-transform 
-              transform
-              duration-[1500]
-              group-hover:rotate-180  
-              group-hover:delay-500
-              mobile:mt-[150px]
-              vs:mt-[130px]
-              sm:mt-[130px]
-              lg:mt-[130px]
-              ease-in-out
-              
-              
-            "
+        {props.film && <MyListButton film={props.film} />}
+
+        {withPlay && (
+          // bottom-up gradient keeps the poster visible instead of blacking it out
+          <div className={`absolute inset-0 grid place-items-center ${hasInfo ? 'pb-10' : ''} bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100`}>
+            <span
+              aria-hidden="true"
+              className="grid size-14 mobile:size-11 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/40 backdrop-blur-md shadow-lg transition-all duration-300 ease-out scale-75 opacity-0 group-hover:scale-100 group-hover:opacity-100 group-hover:delay-75 group-hover:bg-white group-hover:text-black group-hover:ring-white"
             >
-              <MdPlayCircleFilled
-                className="mobile:size-[30px] vs:size-[30px  "
-                size={40}
-              />
-            </button>
+              <MdPlayArrow className="size-8 mobile:size-6 translate-x-px" />
+            </span>
           </div>
-        ) : null}
-        <Image className="test" alt="" src={props.imageSrc} />
+        )}
 
-        {/* العناصر المضافة: التقييم، التصنيفات، وعدد المشاهدات **/}
-        {props.cardType !== 'cast' &&
-          props.cardType !== 'trailer' &&
-          props.cardType !== 'season' && (
-            <div
-              className="
-            absolute top-2 left-2
-            flex flex-col items-start gap-1
-            bg-black bg-opacity-70 p-2
-            rounded-lg
-            transition-all
-            duration-[1000]
-            delay-100
-            group-hover:transition-all
-            group-hover:delay-200
-            opacity-0 group-hover:opacity-[0.9]
-            font-semibold
-            
-          "
-            >
-              {/* التصنيفات **/}
-              {genreNames.length > 0 && (
-                <ul className="flex flex-wrap flex-col gap-1 ">
-                  {genreNames.map(
-                    (genre, i) =>
-                      genre && (
-                        <li
-                          key={i}
-                          className="text-body  rounded-lg px-2 w-fit   bg-yellow-400  text-xs"
-                        >
-                          {genre}
-                        </li>
-                      )
-                  )}
+        {/* التصنيفات والتقييم: شريط تحت الصورة فوق التدرج، فالـ play في النص يفضل لوحده */}
+        {hasInfo && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-2.5 opacity-0 translate-y-2 transition-all duration-300 ease-out group-hover:opacity-100 group-hover:translate-y-0">
+              {cardGenres.length > 0 && (
+                <ul className="flex flex-wrap gap-1">
+                  {cardGenres.map((g) => (
+                    <li
+                      key={g.id}
+                      className={`${genreChipClass(g.id)} max-w-full truncate text-[11px] leading-tight`}
+                    >
+                      {g.name}
+                    </li>
+                  ))}
                 </ul>
               )}
 
-              {/* التقييم **/}
-              {props.rating && (
-                <div className="flex items-center text-white text-xs">
-                  <MdStar className="text-yellow-400" size={14} />
-                  <span className="ml-1">
-                    {props.rating ? props.rating.toFixed(1) : 'N/A'}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-white/90">
+                {!!props.rating && (
+                  <span className="flex items-center gap-0.5 text-white">
+                    <MdStar className="text-yellow-400" size={14} />
+                    {props.rating.toFixed(1)}
                   </span>
-                </div>
-              )}
-
-              {/* media type */}
-              {props.mediaType && (
-                <span className="capitalize  text-xs">
-                  {props.mediaType ? props.mediaType : ''}
-                </span>
-              )}
-
-              {/* release Date */}
-              {props.releaseDate && (
-                <span className="text-sm">
-                  {props.releaseDate
-                    ? new Date(props.releaseDate).getFullYear()
-                    : ''}
-                </span>
-              )}
-
-              {/* عدد المشاهدات **/}
-              {props.views && (
-                <div className="flex items-center text-white text-xs">
-                  <MdVisibility className="mr-1" size={14} />
-                  <span>{props.views.toFixed(3)}</span>
-                </div>
-              )}
+                )}
+                {props.mediaType && (
+                  <span className="uppercase tracking-wide text-[10px] rounded border border-white/30 px-1">
+                    {props.mediaType}
+                  </span>
+                )}
+                {year && <span>{year}</span>}
+                {!!props.views && (
+                  <span className="flex items-center gap-0.5" title="Popularity">
+                    <MdTrendingUp size={14} />
+                    {Math.round(props.views).toLocaleString('en-US')}
+                  </span>
+                )}
+              </div>
             </div>
           )}
       </div>
 
       {/* اسم الفيلم تحت الصورة */}
       <div className="py-1.5 text-center">
-        <p className="line-clamp-1 font-semibold">{props.title}</p>
+        <p className="line-clamp-1 font-semibold transition-opacity duration-300 group-hover:opacity-80">{props.title}</p>
       </div>
     </div>
   )

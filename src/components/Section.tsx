@@ -24,10 +24,10 @@ export default function Section(props: Props) {
                 ? 'cursor-pointer hover:text-[#423F71] transition-all duration-700'
                 : ''
             )}
-            dangerouslySetInnerHTML={{
-              __html: props.title,
-            }}
-          ></h1>
+          >
+            {/* plain text: the search title contains the URL query, so HTML here would be an XSS hole */}
+            {props.title}
+          </h1>
         ) : (
           ''
         )}

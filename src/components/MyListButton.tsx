@@ -1,0 +1,55 @@
+'use client'
+import { Film } from '@/interfaces'
+import { useMyList } from '@/myList'
+import { MdFavorite, MdFavoriteBorder } from 'react-icons/md'
+
+interface Props {
+  film: Film
+  // icon: small round button on a card; full: labeled button on the details page
+  variant?: 'icon' | 'full'
+}
+
+export default function MyListButton({ film, variant = 'icon' }: Props) {
+  const { has, toggle } = useMyList()
+  const saved = has(film)
+  const label = saved ? 'Remove from My List' : 'Add to My List'
+
+  if (variant === 'full') {
+    return (
+      <button
+        type="button"
+        onClick={() => toggle(film)}
+        aria-pressed={saved}
+        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${
+          saved
+            ? 'bg-rose-500/20 text-rose-100 ring-rose-400/60 hover:bg-rose-500/30'
+            : 'bg-white/10 text-white ring-white/30 hover:bg-white/20'
+        }`}
+      >
+        {saved ? <MdFavorite className="text-rose-400" size={18} /> : <MdFavoriteBorder size={18} />}
+        {saved ? 'In My List' : 'Add to My List'}
+      </button>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={saved}
+      onClick={(e) => {
+        e.stopPropagation() // don't open the movie
+        toggle(film)
+      }}
+      className={`absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-full bg-black/55 ring-1 ring-white/25 backdrop-blur-sm transition hover:scale-110 hover:bg-black/75 ${
+        saved
+          ? 'opacity-100'
+          : // with a mouse it shows on hover; touch screens always show it
+            'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
+      }`}
+    >
+      {saved ? <MdFavorite className="text-rose-400" size={17} /> : <MdFavoriteBorder size={17} />}
+    </button>
+  )
+}

@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { Cast, Film as FilmInterface, Trailer } from '@/interfaces'
 import Card from './Card'
 import Slider from '../components/slider/slider'
-import { MdStar, MdVisibility } from 'react-icons/md'
+import { MdStar, MdTrendingUp } from 'react-icons/md'
 import { FaRegCalendarAlt } from 'react-icons/fa'
 import {
   getCasts,
@@ -17,10 +17,16 @@ import {
   getRecommendations,
   getTrailers,
 } from '@/api/tmdb-api'
-import { tmdbImageSrc, youtubeThubnail } from '@/utilts'
+import {
+  genreChipClass,
+  tmdbImageSrc,
+  youtubeThubnail,
+  youtubeThubnailFallback,
+} from '@/utilts'
 import { useGlobalContext } from '@/app/RootLayout'
 import Loading from './Loading'
 import TrailerModal from './TrailerModal'
+import MyListButton from './MyListButton'
 
 interface Props {
   mediaType: MediaType
@@ -35,7 +41,7 @@ export default function Film(props: Props) {
 
   const { id } = useParams<any>()
   const router = useRouter()
-  const [film, setFilm] = useState<FilmInterface | null | undefined>(null)
+  const [film, setFilm] = useState<FilmInterface | null | undefined>(undefined)
   const [casts, setCasts] = useState<Cast[]>([])
   const [trailers, setTrailers] = useState<Trailer[]>([])
   const [recommendations, setRecommendations] = useState<FilmInterface[]>([])
@@ -50,42 +56,43 @@ export default function Film(props: Props) {
     return data ? JSON.parse(data) : null
   }
 
+  // movie and tv ids overlap, so the cache key needs the media type
+  const cacheKey = `film-data-${props.mediaType}-${id}`
+
   const fetchFilmDetails = async () => {
-    const cachedFilmData = getDataFromSession(`film-data-${id}`)
-    if (cachedFilmData) {
-      setFilm(cachedFilmData.film)
-      setCasts(cachedFilmData.casts)
-      setTrailers(cachedFilmData.trailers)
-      setRecommendations(cachedFilmData.recommendations)
-    } else {
-      const filmDetail = await getDetail(
-        props.mediaType,
-        parseInt(id as string)
-      )
-      if (filmDetail) {
-        setFilm(filmDetail)
-        const filmCasts = await getCasts(filmDetail.mediaType, filmDetail.id)
-        const filmTrailers = await getTrailers(
-          filmDetail.mediaType,
-          filmDetail.id
-        )
-        const filmRecommendations = await getRecommendations(
-          filmDetail.mediaType,
-          filmDetail.id
-        )
-
-        setCasts(filmCasts)
-        setTrailers(filmTrailers)
-        setRecommendations(filmRecommendations)
-
-        saveDataToSession(`film-data-${id}`, {
-          film: filmDetail,
-          casts: filmCasts,
-          trailers: filmTrailers,
-          recommendations: filmRecommendations,
-        })
-      }
+    setFilm(undefined)
+    const cached = getDataFromSession(cacheKey)
+    if (cached) {
+      setFilm(cached.film)
+      setCasts(cached.casts)
+      setTrailers(cached.trailers)
+      setRecommendations(cached.recommendations)
+      return
     }
+
+    const filmDetail = await getDetail(props.mediaType, parseInt(id as string))
+    if (!filmDetail) {
+      setFilm(null)
+      return
+    }
+
+    const [filmCasts, filmTrailers, filmRecommendations] = await Promise.all([
+      getCasts(filmDetail.mediaType, filmDetail.id),
+      getTrailers(filmDetail.mediaType, filmDetail.id),
+      getRecommendations(filmDetail.mediaType, filmDetail.id),
+    ])
+
+    setFilm(filmDetail)
+    setCasts(filmCasts)
+    setTrailers(filmTrailers)
+    setRecommendations(filmRecommendations)
+
+    saveDataToSession(cacheKey, {
+      film: filmDetail,
+      casts: filmCasts,
+      trailers: filmTrailers,
+      recommendations: filmRecommendations,
+    })
   }
 
   useEffect(() => {
@@ -115,19 +122,23 @@ export default function Film(props: Props) {
   }, [id])
 
   if (film === null) {
-    return <div className='min-h-[100vh]'></div>
+    return (
+      <div className="text-center p-6 items-center justify-center h-[100vh] flex flex-col gap-3">
+        <p>Couldn&apos;t load this {props.mediaType === 'tv' ? 'show' : 'movie'}.</p>
+        <button
+          className="px-3 py-1.5 bg-primary rounded-lg"
+          onClick={() => fetchFilmDetails()}
+        >
+          Try again
+        </button>
+      </div>
+    )
   } else if (film === undefined) {
     return (
       <div className="text-center p-6 items-center justify-center h-[100vh] flex">
         <Loading />
       </div>
     )
-  }
-
-  const formatNumber = (number: number) => {
-    const numberParts = number.toString().split('.')
-    numberParts[0] = numberParts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-    return numberParts.join(',')
   }
 
   return (
@@ -139,7 +150,7 @@ export default function Film(props: Props) {
 
       <div className="h-[300px] left-0 right-0 top-0 relative">
         <div className="absolute inset-0 bg-gradient-to-b from-body via-transparent to-body overlay-film-cover"></div>
-        <Image src={tmdbImageSrc(film.coverPath)} alt="" />
+        <Image src={tmdbImageSrc(film.coverPath, 'w1280')} alt="" />
       </div>
       {/* poster and text  */}
       <Section className="-mt-[150px] flex items-center relative z-10 mobile:block">
@@ -155,10 +166,7 @@ export default function Film(props: Props) {
 
           <ul className="flex items-center mobile:mx-auto mobile:flex-wrap mobile:justify-evenly gap-3">
             {film.genreIds.map((id, i) => (
-              <li
-                key={id}
-                className="px-3 py-1.5 bg-primary rounded-lg text-sm"
-              >
+              <li key={id} className={`${genreChipClass(id)} px-3 py-1 text-sm`}>
                 {
                   globalContext.genres[film.mediaType]?.find((g) => g.id === id)
                     ?.name
@@ -175,13 +183,16 @@ export default function Film(props: Props) {
             <FaRegCalendarAlt />
             <span>{new Date(film.releaseDate).getFullYear()}</span>
             <div className="ml-3 flex items-center gap-1 flex-1">
-              <MdVisibility />
-              <span>{formatNumber(film.views)}</span>
+              <MdTrendingUp title="Popularity" />
+              <span>{Math.round(film.views).toLocaleString('en-US')}</span>
             </div>
           </div>
           <p className="line-clamp-3 opacity-[0.9] mobile:text-center">
             {film.description}
           </p>
+          <div className="mobile:mx-auto">
+            <MyListButton film={film} variant="full" />
+          </div>
         </div>
       </Section>
 
@@ -191,25 +202,28 @@ export default function Film(props: Props) {
         title="Casts"
         hidden={casts.length === 0}
       >
-        <div className="scrollbar scrollbar-thumb-primary  scrollbar-track-header overflow-x-auto">
-          <div className="flex items-center gap-3  w-max">
-            {casts.map((cast, i) => (
-              <div key={i} className="flex-shrink-0 w-[240px] mb-6">
-                <Card
-                  withPlay={false}
-                  imageSrc={tmdbImageSrc(cast.profilePath)}
-                  cardType="cast"
-                  mediaType={film.mediaType}
-                  releaseDate={film.releaseDate}
-                ></Card>
-                <p className="opacity-[0.9] text-sm text-center">
-                  {cast.characterName.split(' / ')[0]}
-                </p>
-                <p className="font-semibold text-center "> {cast.name}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Slider
+          sliderKey={`cast-slider-${props.mediaType}-${id}`}
+          isMoviesCard={true}
+          backToStart={true}
+        >
+          {casts.map((cast, i) => (
+            <div key={i} className="mb-6">
+              <Card
+                withPlay={false}
+                onClick={() => router.push(`/person/${cast.id}`)}
+                imageSrc={tmdbImageSrc(cast.profilePath, 'h632')}
+                cardType="cast"
+                mediaType={film.mediaType}
+                releaseDate={film.releaseDate}
+              ></Card>
+              <p className="opacity-[0.9] text-sm text-center line-clamp-1 px-3">
+                {cast.characterName?.split(' / ')[0]}
+              </p>
+              <p className="font-semibold text-center line-clamp-1 px-3">{cast.name}</p>
+            </div>
+          ))}
+        </Slider>
       </Section>
 
       {/* Trailers  */}
@@ -223,7 +237,7 @@ export default function Film(props: Props) {
           isTrailerCard={true}
           trailers={trailers}
         >
-          {(onSwipe) =>
+          {
             trailers.map((trailer, i) => (
               <div
                 key={i}
@@ -235,11 +249,11 @@ export default function Film(props: Props) {
                   onClick={() => playTrailer(trailer.key)}
                   key={i}
                   imageSrc={youtubeThubnail(trailer.key)}
+                  fallbackSrc={youtubeThubnailFallback(trailer.key)}
                   className=" mb-6  rounded-lg overflow-hidden"
                   cardType="trailer"
                   mediaType={film.mediaType}
                   releaseDate={film.releaseDate}
-                  onSwipe={onSwipe}
                 ></Card>
               </div>
             ))
@@ -258,7 +272,7 @@ export default function Film(props: Props) {
           isSeasonsCard={true}
           season={film.seasons}
         >
-          {(onSwipe) =>
+          {
             film.seasons.map((season, i) => (
               <div
                 key={i}
@@ -279,7 +293,6 @@ export default function Film(props: Props) {
                   cardType="season"
                   mediaType={film.mediaType}
                   releaseDate={film.releaseDate}
-                  onSwipe={onSwipe}
                 ></Card>
               </div>
             ))
@@ -293,10 +306,11 @@ export default function Film(props: Props) {
         hidden={recommendations.length === 0}
       >
         <Slider sliderKey={`recommendations-slider-${id}`} isMoviesCard={true}>
-          {(onSwipe) =>
+          {
             recommendations.map((film, i) => (
               <Card
                 onClick={() => router.push(`/${props.mediaType}/${film.id}`)}
+                film={film}
                 title={film.title}
                 imageSrc={tmdbImageSrc(film.posterPath)}
                 key={i}
@@ -305,7 +319,6 @@ export default function Film(props: Props) {
                 views={film.views}
                 mediaType={film.mediaType}
                 releaseDate={film.releaseDate}
-                onSwipe={onSwipe}
               ></Card>
             ))
           }

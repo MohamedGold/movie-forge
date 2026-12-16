@@ -1,0 +1,139 @@
+'use client'
+import { getPerson } from '@/api/tmdb-api'
+import Card from '@/components/Card'
+import Image from '@/components/Image'
+import Loading from '@/components/Loading'
+import Section from '@/components/Section'
+import { Person } from '@/interfaces'
+import { formateDate, tmdbImageSrc } from '@/utilts'
+import { useParams, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { FaBirthdayCake, FaMapMarkerAlt } from 'react-icons/fa'
+
+const ageOn = (birthday: string, until?: string | null) => {
+  const from = new Date(birthday)
+  const to = until ? new Date(until) : new Date()
+  let age = to.getFullYear() - from.getFullYear()
+  if (
+    to.getMonth() < from.getMonth() ||
+    (to.getMonth() === from.getMonth() && to.getDate() < from.getDate())
+  )
+    age--
+  return age
+}
+
+export default function PersonDetails() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  // undefined = loading, null = failed
+  const [person, setPerson] = useState<Person | null | undefined>(undefined)
+  const [showFullBio, setShowFullBio] = useState(false)
+
+  const load = async () => {
+    setPerson(undefined)
+    setPerson(await getPerson(parseInt(id)))
+  }
+
+  useEffect(() => {
+    load()
+  }, [id])
+
+  if (person === undefined) {
+    return (
+      <div className="flex h-[100vh] items-center justify-center">
+        <Loading />
+      </div>
+    )
+  }
+
+  if (person === null) {
+    return (
+      <div className="flex h-[100vh] flex-col items-center justify-center gap-3 p-6 text-center">
+        <p>Couldn&apos;t load this person.</p>
+        <button className="rounded-lg bg-primary px-3 py-1.5" onClick={load}>
+          Try again
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-[100vh]">
+      <Section className="flex items-start gap-6 pt-10 mobile:block">
+        <Image
+          src={tmdbImageSrc(person.profilePath)}
+          alt={person.name}
+          className="h-[300px] min-h-[300px] w-[200px] min-w-[200px] max-w-[200px] mobile:mx-auto"
+        />
+        <div className="flex flex-col items-start gap-3 mobile:mt-6 mobile:items-center mobile:text-center">
+          <h1 className="text-3xl font-semibold tracking-wide">{person.name}</h1>
+          {person.knownFor && (
+            <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold ring-1 ring-white/25">
+              {person.knownFor}
+            </span>
+          )}
+          {person.birthday && (
+            <p className="flex items-center gap-2 opacity-90">
+              <FaBirthdayCake />
+              {formateDate(person.birthday)}
+              {person.deathday
+                ? ` – ${formateDate(person.deathday)} (${ageOn(person.birthday, person.deathday)})`
+                : ` (${ageOn(person.birthday)} years)`}
+            </p>
+          )}
+          {person.placeOfBirth && (
+            <p className="flex items-center gap-2 opacity-90">
+              <FaMapMarkerAlt />
+              {person.placeOfBirth}
+            </p>
+          )}
+          {person.biography && (
+            <div>
+              <p
+                className={`whitespace-pre-line opacity-90 ${
+                  showFullBio ? '' : 'line-clamp-4'
+                }`}
+              >
+                {person.biography}
+              </p>
+              <button
+                className="mt-1 text-sm font-semibold text-white/80 underline-offset-2 hover:text-white hover:underline"
+                onClick={() => setShowFullBio(!showFullBio)}
+              >
+                {showFullBio ? 'Show less' : 'Read more'}
+              </button>
+            </div>
+          )}
+        </div>
+      </Section>
+
+      {(['movie', 'tv'] as const).map((type) => {
+        const films = person.credits.filter((f) => f.mediaType === type)
+        return (
+          <Section
+            key={type}
+            title={`${type === 'movie' ? 'Movies' : 'TV Shows'} (${films.length})`}
+            hidden={films.length === 0}
+          >
+            <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5">
+              {films.map((film) => (
+                <Card
+                  key={film.id}
+                  onClick={() => router.push(`/${film.mediaType}/${film.id}`)}
+                  film={film}
+                  imageSrc={tmdbImageSrc(film.posterPath)}
+                  title={film.title}
+                  rating={film.rating}
+                  genreIds={film.genreIds}
+                  views={film.views}
+                  mediaType={film.mediaType}
+                  releaseDate={film.releaseDate}
+                />
+              ))}
+            </div>
+          </Section>
+        )
+      })}
+    </div>
+  )
+}

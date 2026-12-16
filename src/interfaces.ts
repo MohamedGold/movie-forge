@@ -40,6 +40,18 @@ export interface Film {
   genreNames?: string[] // Mapped genre names (optional field)
 }
 
+export interface Person {
+  id: number
+  name: string
+  biography: string
+  birthday: string | null
+  deathday: string | null
+  placeOfBirth: string | null
+  profilePath: string
+  knownFor: string
+  credits: Film[]
+}
+
 export interface Cast {
   id: number
   name: string
