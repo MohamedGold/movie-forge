@@ -1,5 +1,4 @@
 
-
 'use client'
 import { CustomComponentProps, Film as FilmInterface } from '@/interfaces'
 import Image from './Image'
@@ -48,25 +47,6 @@ export default function Card(props: Props) {
     
   }
 
-  // const handleMouseUp = (event: React.MouseEvent | React.TouchEvent) => {
-  //   if (pressTimerRef.current) {
-  //     clearTimeout(pressTimerRef.current)
-  //     pressTimerRef.current = null
-  //   }
-
-
-
-    
-  //   if (!isLongPress && props.onClick && !props.onSwipe) {
-  //     // Check if the event is a left-click
-  //     if ((event as React.MouseEvent).button === 0) {
-  //       props.onClick()
-  //     }
-  //   }
-
-
-  //   setIsLongPress(false)
-  // }
   const handleMouseUp = (event: React.MouseEvent | React.TouchEvent) => {
     if (pressTimerRef.current) {
       clearTimeout(pressTimerRef.current)
