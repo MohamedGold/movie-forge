@@ -4,7 +4,8 @@ import { tmdbImageSrc } from '@/utilts'
 import { ImageResponse } from 'next/og'
 
 export const alt = 'Pick a movie together on MovieForge'
-export const size = { width: 1200, height: 630 }
+// small on purpose: WhatsApp drops link cards whose image is slow or heavy
+export const size = { width: 800, height: 420 }
 export const contentType = 'image/png'
 
 // The picture in the link card. Names stay in the card's text (it can show any language);
@@ -22,30 +23,30 @@ export default async function Image({ params }: { params: { code: string } }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '60px 70px',
-          background: 'linear-gradient(135deg, #0C0B10 0%, #1a1540 55%, #312e81 100%)',
+          padding: '40px 46px',
+          background: '#14122b', // a gradient would double the file size
           color: 'white',
           fontFamily: 'sans-serif',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 560 }}>
-          <div style={{ display: 'flex', fontSize: 34, fontWeight: 700 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 380 }}>
+          <div style={{ display: 'flex', fontSize: 23, fontWeight: 700 }}>
             Movie<span style={{ color: '#6366f1' }}>Forge</span>
           </div>
-          <div style={{ display: 'flex', fontSize: 64, fontWeight: 800, lineHeight: 1.1, marginTop: 40 }}>
+          <div style={{ display: 'flex', fontSize: 43, fontWeight: 800, lineHeight: 1.1, marginTop: 26 }}>
             {`Pick ${s?.what ?? 'a movie'} together`}
           </div>
-          <div style={{ display: 'flex', fontSize: 28, color: 'rgba(255,255,255,0.7)', marginTop: 24 }}>
+          <div style={{ display: 'flex', fontSize: 19, color: 'rgba(255,255,255,0.7)', marginTop: 16 }}>
             {s?.details ?? 'Vote with friends and see what wins'}
           </div>
           <div
             style={{
               display: 'flex',
-              marginTop: 44,
-              padding: '16px 34px',
+              marginTop: 30,
+              padding: '11px 22px',
               borderRadius: 999,
               background: '#4338ca',
-              fontSize: 28,
+              fontSize: 19,
               fontWeight: 700,
               alignSelf: 'flex-start',
             }}
@@ -53,20 +54,19 @@ export default async function Image({ params }: { params: { code: string } }) {
             Join the room
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 18 }}>
+        <div style={{ display: 'flex', gap: 12 }}>
           {posters.slice(0, 3).map((f, i) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={f.id}
               src={tmdbImageSrc(f.posterPath, 'w342')}
-              width={170}
-              height={255}
+              width={113}
+              height={170}
               style={{
-                borderRadius: 18,
+                borderRadius: 12,
                 objectFit: 'cover',
-                transform: `translateY(${i === 1 ? -30 : 20}px) rotate(${(i - 1) * 4}deg)`,
-                boxShadow: '0 20px 40px rgba(0,0,0,0.5)',
-              }}
+                transform: `translateY(${i === 1 ? -20 : 14}px) rotate(${(i - 1) * 4}deg)`,
+                              }}
               alt=""
             />
           ))}

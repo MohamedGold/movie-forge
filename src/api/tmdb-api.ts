@@ -506,12 +506,19 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     // the top pages hold the titles people actually know
     const page = 1 + Math.floor(Math.random() * Math.min(first.data.total_pages, 8))
     const { data } = page === 1 ? first : await get(page)
-    const films = data.results
-      .map((r) => formatResult(r, f.mediaType))
-      .filter((film) => film.posterPath)
+    const toFilms = (results: unknown[]) =>
+      results.map((r) => formatResult(r, f.mediaType)).filter((film) => film.posterPath)
+    const films = toFilms(data.results)
     for (let i = films.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[films[i], films[j]] = [films[j], films[i]]
+    }
+    // the last page can be nearly empty: fill up from the first one
+    if (films.length < count && page !== 1) {
+      for (const film of toFilms(first.data.results)) {
+        if (films.length >= count) break
+        if (!films.some((x) => x.id === film.id)) films.push(film)
+      }
     }
     return films.slice(0, count)
   } catch (error) {

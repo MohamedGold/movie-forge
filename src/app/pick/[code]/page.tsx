@@ -32,6 +32,11 @@ export default function Room() {
   const { data: session, status: authStatus } = useSession()
   const { status: listStatus, list } = useMyList()
   const { genres } = useGlobalContext()
+  // make the link card's image now, so WhatsApp gets it at once when the link is pasted
+  useEffect(() => {
+    const image = document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content
+    if (image) fetch(image).catch(() => {})
+  }, [])
   const [room, setRoom] = useState<RoomView | null>(null)
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState('')
@@ -298,11 +303,15 @@ export default function Room() {
           <p className="text-center text-white/80">
             {room.myVote ? 'Vote in! You can still change it.' : 'Tap the one you want to watch'}
           </p>
-          <div className="grid w-full max-w-4xl grid-cols-2 gap-4 vs:grid-cols-3 md:grid-cols-5 lg:gap-5">
+          {/* wrapping row, not a grid: a short round stays centred; widths = 2 / 3 / 5 per row with gap-4 */}
+          <div className="flex w-full max-w-4xl flex-wrap justify-center gap-4">
             {room.candidates.map((f) => {
               const mine = room.myVote === f.id
               return (
-                <div key={f.id} className="flex flex-col gap-2">
+                <div
+                  key={f.id}
+                  className="flex w-[calc(50%-8px)] flex-col gap-2 vs:w-[calc(33.333%-10.67px)] md:w-[calc(20%-12.8px)]"
+                >
                   <button
                     disabled={busy}
                     onClick={() => act('vote', { filmId: f.id })}
@@ -340,6 +349,11 @@ export default function Room() {
               )
             })}
           </div>
+          {room.candidates.length < 5 /* CANDIDATES in lib/rooms */ && (
+            <p className="text-sm text-white/60">
+              Only {room.candidates.length} titles match these filters, so that&apos;s all of them.
+            </p>
+          )}
           <p className="text-sm text-white/60">
             {votedCount} of {room.players.length} voted
           </p>
