@@ -309,7 +309,7 @@ export default function Catalog(props: Props) {
 
       {/* the active filter has to be visible, or a filtered list looks like a broken one */}
       {selectedGenres.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 px-3 text-sm">
+        <div className="mt-4 mb-2 flex flex-wrap items-center justify-center gap-2 px-3 text-sm">
           <span className="opacity-70">Filtered by:</span>
           {selectedGenres.map((id) => (
             <button

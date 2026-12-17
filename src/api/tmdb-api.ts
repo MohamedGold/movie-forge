@@ -464,3 +464,42 @@ export const getPerson = async (id: number): Promise<Person | null> => {
 
   return null
 }
+
+export type PickFilters = { mediaType: MediaType; genres: number[]; recent: boolean }
+
+// Well-rated titles that match the filters, from a random results page, shuffled.
+// Used by Pick for Me: the solo reel in the browser and the friends room on the server.
+export const pickCandidates = async (f: PickFilters, count: number): Promise<Film[]> => {
+  const params: Record<string, string | number> = {
+    sort_by: 'popularity.desc',
+    'vote_average.gte': 6.5,
+    'vote_count.gte': f.mediaType === 'movie' ? 300 : 100,
+  }
+  if (f.genres.length) params.with_genres = f.genres.join('|') // any of the chosen genres
+  if (f.mediaType === 'tv') params.without_genres = NOT_ACTING_GENRES.join(',')
+  if (f.recent) {
+    const since = new Date(Date.now() - 2 * 365 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+    params[f.mediaType === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte'] = since
+  }
+  const get = (page: number) =>
+    axiosClient.get<{ results: unknown[]; total_pages: number }>(`/discover/${f.mediaType}`, {
+      params: { ...params, page },
+    })
+  try {
+    const first = await get(1)
+    // the top pages hold the titles people actually know
+    const page = 1 + Math.floor(Math.random() * Math.min(first.data.total_pages, 8))
+    const { data } = page === 1 ? first : await get(page)
+    const films = data.results
+      .map((r) => formatResult(r, f.mediaType))
+      .filter((film) => film.posterPath)
+    for (let i = films.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[films[i], films[j]] = [films[j], films[i]]
+    }
+    return films.slice(0, count)
+  } catch (error) {
+    console.error(error)
+    return []
+  }
+}

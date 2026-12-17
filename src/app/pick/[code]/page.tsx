@@ -1,0 +1,341 @@
+'use client'
+import { getTrailers } from '@/api/tmdb-api'
+import Container from '@/components/Container'
+import Image from '@/components/Image'
+import Loading from '@/components/Loading'
+import PickResult from '@/components/pick/PickResult'
+import { playerId, savedName, saveName } from '@/components/pick/player'
+import Reel from '@/components/pick/Reel'
+import TrailerModal from '@/components/TrailerModal'
+import { useGlobalContext } from '@/app/RootLayout'
+import type { RoomFilm, RoomView } from '@/lib/rooms'
+import { tmdbImageSrc } from '@/utilts'
+import { useSession } from 'next-auth/react'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { MdCheck, MdCheckCircle, MdContentCopy, MdPlayArrow, MdShare, MdStar, MdWorkspacePremium } from 'react-icons/md'
+
+const POLL_MS = 2000
+type Reveal = 'idle' | 'countdown' | 'reel' | 'shown'
+
+const BTN = 'rounded-full bg-indigo-700 px-6 py-2.5 text-sm font-semibold ring-1 ring-indigo-400/40 shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600 disabled:opacity-40'
+const GHOST = 'rounded-full bg-white/[0.06] px-5 py-2.5 text-sm font-medium ring-1 ring-white/10 transition hover:bg-white/[0.12]'
+
+const asFilm = (f: RoomFilm) => ({ ...f, seasons: [] })
+
+export default function Room() {
+  const { code } = useParams<{ code: string }>()
+  const { data: session } = useSession()
+  const { genres } = useGlobalContext()
+  const [room, setRoom] = useState<RoomView | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [name, setName] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [canShare, setCanShare] = useState(false)
+  const [trailer, setTrailer] = useState('')
+  const [reveal, setReveal] = useState<Reveal>('idle')
+  const [count, setCount] = useState(3)
+  const shownRound = useRef(0)
+  const me = useRef('')
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/rooms/${code}?me=${me.current}`, { cache: 'no-store' })
+      if (res.status === 404) return setMissing(true)
+      if (res.ok) setRoom(await res.json())
+    } catch {
+      // a missed poll is fine; the next one catches up
+    }
+  }, [code])
+
+  useEffect(() => {
+    me.current = playerId()
+    setCanShare(!!navigator.share && window.innerWidth < 1024) // phones get the share sheet
+    shownRound.current = Number(sessionStorage.getItem(`pick-shown-${code}`) || 0)
+    setName(savedName() || session?.user?.name?.split(' ')[0] || '')
+    load()
+    const t = setInterval(load, POLL_MS)
+    return () => clearInterval(t)
+  }, [code, load, session])
+
+  const act = async (action: string, extra: object = {}) => {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await fetch(`/api/rooms/${code}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, playerId: me.current, ...extra }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      setRoom(data)
+    } catch (e: any) {
+      setError(e?.message || 'Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // a finished round plays its countdown and reel once per phone
+  useEffect(() => {
+    if (!room) return
+    if (room.status !== 'done') {
+      setReveal('idle')
+      return
+    }
+    if (reveal !== 'idle') return
+    if (shownRound.current >= room.round) return setReveal('shown')
+    setReveal('countdown')
+    setCount(3)
+  }, [room, reveal])
+
+  useEffect(() => {
+    if (reveal !== 'countdown') return
+    if (count === 0) return setReveal('reel')
+    const t = setTimeout(() => setCount((c) => c - 1), 900)
+    return () => clearTimeout(t)
+  }, [reveal, count])
+
+  const finishReveal = () => {
+    if (!room) return
+    shownRound.current = room.round
+    sessionStorage.setItem(`pick-shown-${code}`, String(room.round))
+    setReveal('shown')
+  }
+
+  const share = async () => {
+    const url = window.location.href
+    if (canShare) {
+      try {
+        await navigator.share({ title: 'Pick a movie with me', url })
+        return
+      } catch {
+        // closed the share sheet: fall back to copying
+      }
+    }
+    await navigator.clipboard?.writeText(url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const playTrailer = async (f: RoomFilm) => {
+    const [first] = await getTrailers(f.mediaType, f.id)
+    setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
+  }
+
+  if (missing) {
+    return (
+      <Container className="flex min-h-[calc(100vh_-_200px)] flex-col items-center justify-center gap-3 text-center">
+        <p className="text-lg font-semibold">This room doesn&apos;t exist anymore</p>
+        <p className="text-white/60">Rooms close a day after they&apos;re made.</p>
+        <Link href="/pick" className={`${BTN} mt-2`}>
+          Start a new one
+        </Link>
+      </Container>
+    )
+  }
+
+  if (!room) {
+    return (
+      <div className="grid min-h-[calc(100vh_-_200px)] place-items-center">
+        <Loading />
+      </div>
+    )
+  }
+
+  const host = room.players.find((p) => p.isHost)?.name ?? 'Your friend'
+  const genreNames = room.filters.genres
+    .map((id) => genres[room.filters.mediaType].find((g) => g.id === id)?.name)
+    .filter(Boolean)
+  const summary = [
+    room.filters.mediaType === 'tv' ? 'TV shows' : 'Movies',
+    genreNames.length ? genreNames.join(', ') : 'any genre',
+    room.filters.recent ? 'new releases' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const votedCount = room.players.filter((p) => p.voted).length
+  const winner = room.candidates.find((c) => c.id === room.winnerId)
+
+  const players = (
+    <div className="flex flex-wrap justify-center gap-2">
+      {room.players.map((p, i) => (
+        <span
+          key={i}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ring-1 ${
+            p.isMe ? 'bg-indigo-700/30 ring-indigo-400/40' : 'bg-white/[0.05] ring-white/10'
+          }`}
+        >
+          {p.isHost && <MdWorkspacePremium className="text-amber-400" size={16} title="Host" />}
+          {p.name}
+          {p.isMe && <span className="text-white/50">(you)</span>}
+          {room.status === 'voting' && (p.voted ? <MdCheckCircle className="text-emerald-400" size={16} /> : <span className="size-2 animate-pulse rounded-full bg-white/40" />)}
+        </span>
+      ))}
+    </div>
+  )
+
+  return (
+    <Container className="flex min-h-[calc(100vh_-_200px)] flex-col gap-7 py-10 mobile:py-6">
+      <TrailerModal src={trailer} onHide={() => setTrailer('')} />
+
+      <div className="text-center">
+        <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Room {room.code}</p>
+        <h1 className="mt-1 text-2xl font-semibold lg:text-3xl">Pick with friends</h1>
+        <p className="mt-2 text-sm text-white/60">{summary}</p>
+      </div>
+
+      {!room.joined ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!name.trim()) return
+            saveName(name.trim())
+            act('join', { name: name.trim() })
+          }}
+          className="mx-auto flex w-full max-w-sm flex-col items-center gap-4 text-center"
+        >
+          <p className="font-semibold">{host} invited you to pick something to watch</p>
+          <input
+            autoFocus
+            value={name}
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your name"
+            className="w-full rounded-full bg-white/[0.06] px-5 py-3 text-center outline-none ring-1 ring-white/15 placeholder:text-white/40 focus:ring-indigo-400/60"
+          />
+          <button disabled={busy || !name.trim()} className={BTN}>
+            Join
+          </button>
+          {players}
+        </form>
+      ) : room.status === 'lobby' ? (
+        <div className="flex flex-col items-center gap-6 text-center">
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-white/70">Send this link to your friends</p>
+            <button onClick={share} className={`${GHOST} flex items-center gap-2`}>
+              {copied ? <MdCheck size={18} /> : canShare ? <MdShare size={18} /> : <MdContentCopy size={18} />}
+              {copied ? 'Link copied' : 'Share link'}
+            </button>
+          </div>
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-sm text-white/60">In the room ({room.players.length})</p>
+            {players}
+          </div>
+          {room.isHost ? (
+            <div className="flex flex-col items-center gap-2">
+              {/* alone there's nothing to vote on: Just me is for that */}
+              <button disabled={busy || room.players.length < 2} onClick={() => act('start')} className={BTN}>
+                {busy ? 'Finding titles…' : 'Start'}
+              </button>
+              {room.players.length < 2 && (
+                <p className="animate-pulse text-sm text-white/60">Waiting for at least one friend to join…</p>
+              )}
+            </div>
+          ) : (
+            <p className="animate-pulse text-white/60">Waiting for {host} to start…</p>
+          )}
+        </div>
+      ) : room.status === 'voting' ? (
+        <div className="flex flex-col items-center gap-6">
+          <p className="text-center text-white/80">
+            {room.myVote ? 'Vote in! You can still change it.' : 'Tap the one you want to watch'}
+          </p>
+          <div className="grid w-full max-w-4xl grid-cols-2 gap-4 vs:grid-cols-3 md:grid-cols-5 lg:gap-5">
+            {room.candidates.map((f) => {
+              const mine = room.myVote === f.id
+              return (
+                <div key={f.id} className="flex flex-col gap-2">
+                  <button
+                    disabled={busy}
+                    onClick={() => act('vote', { filmId: f.id })}
+                    className={`relative aspect-[2/3] overflow-hidden rounded-xl ring-2 transition ${
+                      mine ? 'scale-[1.03] ring-indigo-400 shadow-xl shadow-indigo-950/70' : 'ring-white/5 hover:ring-white/30'
+                    }`}
+                  >
+                    <Image src={tmdbImageSrc(f.posterPath, 'w342')} alt={f.title} />
+                    {mine && (
+                      <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-indigo-600 ring-2 ring-white/80">
+                        <MdCheck size={20} />
+                      </span>
+                    )}
+                  </button>
+                  <p className="line-clamp-1 text-center text-sm font-semibold">{f.title}</p>
+                  <div className="flex items-center justify-center gap-2 text-xs text-white/70">
+                    {!!f.rating && (
+                      <span className="flex items-center gap-0.5">
+                        <MdStar className="text-amber-400" size={14} />
+                        {f.rating.toFixed(1)}
+                      </span>
+                    )}
+                    {f.releaseDate && <span>{new Date(f.releaseDate).getFullYear()}</span>}
+                    <button onClick={() => playTrailer(f)} className="flex items-center gap-0.5 rounded-full px-2 py-0.5 ring-1 ring-white/15 hover:bg-white/10">
+                      <MdPlayArrow size={14} />
+                      Trailer
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-sm text-white/60">
+            {votedCount} of {room.players.length} voted
+          </p>
+          {players}
+          {room.isHost && votedCount > 0 && votedCount < room.players.length && (
+            <button disabled={busy} onClick={() => act('reveal')} className={GHOST}>
+              Reveal now
+            </button>
+          )}
+        </div>
+      ) : reveal === 'countdown' ? (
+        <div className="grid flex-1 place-items-center">
+          <span key={count} className="animate-[menuIn_.5s_ease-out] text-8xl font-bold text-indigo-400 drop-shadow-[0_0_30px_rgb(99_102_241/0.6)]">
+            {count || '🎬'}
+          </span>
+        </div>
+      ) : reveal === 'reel' && winner ? (
+        <div className="flex flex-col gap-3">
+          {room.tiedIds.length > 0 && <p className="text-center text-white/70">It&apos;s a tie! Spinning to break it…</p>}
+          <Reel
+            films={room.tiedIds.length ? room.candidates.filter((c) => room.tiedIds.includes(c.id)) : room.candidates}
+            winnerId={winner.id}
+            onDone={finishReveal}
+          />
+        </div>
+      ) : winner ? (
+        <div className="flex flex-col gap-6">
+          <PickResult film={asFilm(winner)}>
+            <div className="mt-2 flex flex-col gap-1.5 text-sm mobile:items-center">
+              {[...room.candidates]
+                .sort((a, b) => (room.votesByFilm?.[b.id] ?? 0) - (room.votesByFilm?.[a.id] ?? 0))
+                .map((c) => (
+                  <div key={c.id} className={`flex items-center gap-2 ${c.id === winner.id ? 'font-semibold text-white' : 'text-white/55'}`}>
+                    <span className="w-14 shrink-0 text-right mobile:text-left">
+                      {room.votesByFilm?.[c.id] ?? 0} vote{(room.votesByFilm?.[c.id] ?? 0) === 1 ? '' : 's'}
+                    </span>
+                    <span className="line-clamp-1">{c.title}</span>
+                  </div>
+                ))}
+            </div>
+          </PickResult>
+          <div className="flex justify-center">
+            {room.isHost ? (
+              <button disabled={busy} onClick={() => act('again')} className={BTN}>
+                {busy ? 'Finding titles…' : 'New round'}
+              </button>
+            ) : (
+              <p className="text-white/60">Waiting for {host} to start another round…</p>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {error && <p className="text-center text-sm text-rose-300">{error}</p>}
+    </Container>
+  )
+}

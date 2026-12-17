@@ -1,0 +1,63 @@
+'use client'
+import { getTrailers } from '@/api/tmdb-api'
+import { Film } from '@/interfaces'
+import { tmdbImageSrc } from '@/utilts'
+import Link from 'next/link'
+import { useState } from 'react'
+import { MdPlayArrow, MdStar } from 'react-icons/md'
+import Image from '../Image'
+import MyListButton from '../MyListButton'
+import TrailerModal from '../TrailerModal'
+
+// The chosen title, big: poster, facts and what to do next
+export default function PickResult({ film, children }: { film: Film; children?: React.ReactNode }) {
+  const [trailer, setTrailer] = useState('')
+  const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
+
+  const playTrailer = async () => {
+    const [first] = await getTrailers(film.mediaType, film.id)
+    setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
+  }
+
+  return (
+    <div className="mx-auto flex max-w-3xl animate-[menuIn_.4s_ease-out] gap-6 rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10 mobile:flex-col mobile:items-center mobile:p-4 mobile:text-center">
+      <TrailerModal src={trailer} onHide={() => setTrailer('')} />
+      <Link
+        href={`/${film.mediaType}/${film.id}`}
+        className="aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-40"
+      >
+        <Image src={tmdbImageSrc(film.posterPath, 'w342')} alt={film.title} />
+      </Link>
+      <div className="flex min-w-0 flex-col gap-3 mobile:items-center">
+        <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Tonight you&apos;re watching</p>
+        <Link href={`/${film.mediaType}/${film.id}`} className="text-2xl font-bold hover:underline lg:text-3xl">
+          {film.title}
+        </Link>
+        <div className="flex items-center gap-3 text-sm font-medium text-white/85">
+          <span>
+            {film.mediaType === 'tv' ? 'TV' : 'Movie'}
+            {year ? `: ${year}` : ''}
+          </span>
+          {!!film.rating && (
+            <span className="flex items-center gap-1 font-semibold text-white">
+              <MdStar className="text-amber-400" size={17} />
+              {film.rating.toFixed(1)}
+            </span>
+          )}
+        </div>
+        {film.description && <p className="line-clamp-4 text-sm text-white/70">{film.description}</p>}
+        <div className="mt-1 flex flex-wrap items-center gap-2 mobile:justify-center">
+          <button
+            onClick={playTrailer}
+            className="flex items-center gap-2 rounded-full bg-indigo-800/90 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-700"
+          >
+            <MdPlayArrow size={20} />
+            Play Trailer
+          </button>
+          <MyListButton film={film} variant="full" />
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
