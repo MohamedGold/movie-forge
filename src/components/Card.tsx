@@ -68,7 +68,6 @@ export default function Card(props: Props) {
         timer.current = setTimeout(() => {
           setPeek(true)
           swallowClick.current = true
-          navigator.vibrate?.(15)
         }, 450)
       }}
       onTouchMove={(e) => {
