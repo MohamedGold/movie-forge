@@ -540,10 +540,15 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
   const params: Record<string, string | number> = {
     sort_by: 'popularity.desc',
     'vote_average.gte': 6.5,
-    // a country's own films get far fewer votes than Hollywood's: Egyptian action needs 20, not 300
-    'vote_count.gte': f.country ? (f.mediaType === 'movie' ? 20 : 10) : f.mediaType === 'movie' ? 300 : 100,
+    'vote_count.gte': f.mediaType === 'movie' ? 300 : 100,
   }
-  if (f.country) params.with_origin_country = f.country
+  if (f.country) {
+    params.with_origin_country = f.country
+    // a country's own titles: all of them, most popular first; few people rate Egyptian films on TMDB
+    params['vote_count.gte'] = 0
+    params['vote_average.gte'] = 0
+    params[f.mediaType === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = new Date().toISOString().slice(0, 10)
+  }
   // every chosen genre, not any of them: Animation + Crime + Drama means all three
   const anime = f.genres.includes(ANIME)
   const genres = Array.from(new Set(f.genres.map((g) => (g === ANIME ? ANIMATION : g))))
@@ -564,7 +569,7 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     // too few titles (new Egyptian films get a handful of votes): loosen the rating bar step by step
     // never below rated-by-someone and 5+/10: unrated and badly rated titles aren't worth a movie night
     for (const loose of [{ 'vote_count.gte': 5 }, { 'vote_count.gte': 1, 'vote_average.gte': 6 }, { 'vote_count.gte': 1, 'vote_average.gte': 5 }]) {
-      if (first.data.total_results >= Math.min(count, 5)) break
+      if (f.country || first.data.total_results >= Math.min(count, 5)) break // country: already no floor
       Object.assign(params, loose)
       first = await get(1)
     }
