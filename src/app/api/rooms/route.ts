@@ -1,8 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
-import { MediaType } from '@/types'
-import { cleanId, cleanName, newCode, roomCard, rooms, view, RoomDoc } from '@/lib/rooms'
+import { cleanFilters, cleanId, cleanName, newCode, roomCard, rooms, view, RoomDoc } from '@/lib/rooms'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,15 +23,11 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const playerId = cleanId(body?.playerId)
   const name = cleanName(body?.name)
-  const mediaType: MediaType = body?.filters?.mediaType === 'tv' ? 'tv' : 'movie'
-  const genres = Array.isArray(body?.filters?.genres)
-    ? body.filters.genres.filter((g: unknown) => Number.isInteger(g)).slice(0, 10)
-    : []
+  const filters = cleanFilters(body?.filters)
   if (!playerId || !name) return NextResponse.json({ error: 'Name required' }, { status: 400 })
-  const source = body?.filters?.source === 'lists' ? 'lists' : 'discover'
   // the email comes from the session, never from the browser
   const email = (await getServerSession(authOptions))?.user?.email?.toLowerCase()
-  if (source === 'lists' && !email) {
+  if (filters.source === 'lists' && !email) {
     return NextResponse.json({ error: 'Sign in to pick from your lists' }, { status: 401 })
   }
 
@@ -42,7 +37,7 @@ export async function POST(req: NextRequest) {
       const room: RoomDoc = {
         _id: newCode(),
         hostId: playerId,
-        filters: { mediaType, genres, recent: !!body?.filters?.recent, source },
+        filters,
         players: [{ id: playerId, name, ...(email && { email }) }],
         status: 'lobby',
         round: 0,

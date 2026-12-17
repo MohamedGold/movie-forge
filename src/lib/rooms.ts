@@ -55,6 +55,14 @@ export const cleanName = (v: unknown) =>
 export const cleanCode = (v: unknown) =>
   typeof v === 'string' && /^[A-Z2-9]{5}$/.test(v.toUpperCase()) ? v.toUpperCase() : null
 
+// Filters from the browser, kept to known values
+export const cleanFilters = (raw: any): PickFilters => ({
+  mediaType: raw?.mediaType === 'tv' ? 'tv' : 'movie',
+  genres: Array.isArray(raw?.genres) ? raw.genres.filter((g: unknown) => Number.isInteger(g)).slice(0, 10) : [],
+  recent: !!raw?.recent,
+  source: raw?.source === 'lists' ? 'lists' : 'discover',
+})
+
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
 export const newCode = () =>
   Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')

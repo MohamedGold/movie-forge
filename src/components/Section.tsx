@@ -8,6 +8,7 @@ interface Props extends CustomComponentProps {
   hidden?: boolean
   viewMoreButton?: boolean
   onViewMoreClick?: () => void
+  titleExtra?: React.ReactNode // sits at the far end of the title row
 }
 
 export default function Section(props: Props) {
@@ -20,7 +21,7 @@ export default function Section(props: Props) {
           <h1
             onClick={props.onTitleClick}
             className={mergeClassName(
-              'text-xl lg:text-2xl font-semibold px-3 py-2',
+              `text-xl lg:text-2xl font-semibold px-3 py-2 ${props.titleExtra ? 'whitespace-nowrap mobile:text-lg' : ''}`,
               props.onTitleClick
                 ? 'cursor-pointer hover:text-[#423F71] transition-all duration-700'
                 : ''
@@ -41,6 +42,7 @@ export default function Section(props: Props) {
             View More
           </button>
         )}
+        {props.titleExtra && <div className="ml-auto pl-2">{props.titleExtra}</div>}
       </div>
       )}
 

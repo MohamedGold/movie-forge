@@ -10,6 +10,23 @@ import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { FaBirthdayCake, FaMapMarkerAlt } from 'react-icons/fa'
 
+type Order = 'newest' | 'oldest' | 'popular'
+const ORDERS: [Order, string][] = [
+  ['newest', 'Newest'],
+  ['oldest', 'Oldest'],
+  ['popular', 'Popular'],
+]
+// credits come most popular first; titles with no date yet go last either way
+const time = (date: string, missing: number) => (date ? Date.parse(date) || missing : missing)
+const sortBy = <T extends { releaseDate: string }>(films: T[], order: Order) =>
+  order === 'popular'
+    ? films
+    : [...films].sort((a, b) =>
+        order === 'newest'
+          ? time(b.releaseDate, -Infinity) - time(a.releaseDate, -Infinity)
+          : time(a.releaseDate, Infinity) - time(b.releaseDate, Infinity)
+      )
+
 const ageOn = (birthday: string, until?: string | null) => {
   const from = new Date(birthday)
   const to = until ? new Date(until) : new Date()
@@ -28,6 +45,7 @@ export default function PersonDetails() {
   // undefined = loading, null = failed
   const [person, setPerson] = useState<Person | null | undefined>(undefined)
   const [showFullBio, setShowFullBio] = useState(false)
+  const [order, setOrder] = useState<Record<'movie' | 'tv', Order>>({ movie: 'newest', tv: 'newest' })
 
   const load = async () => {
     setPerson(undefined)
@@ -108,12 +126,30 @@ export default function PersonDetails() {
       </Section>
 
       {(['movie', 'tv'] as const).map((type) => {
-        const films = person.credits.filter((f) => f.mediaType === type)
+        const films = sortBy(
+          person.credits.filter((f) => f.mediaType === type),
+          order[type]
+        )
         return (
           <Section
             key={type}
             title={`${type === 'movie' ? 'Movies' : 'TV Shows'} (${films.length})`}
             hidden={films.length === 0}
+            titleExtra={
+              <div className="flex gap-1 rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10">
+                {ORDERS.map(([value, label]) => (
+                  <button
+                    key={value}
+                    onClick={() => setOrder((o) => ({ ...o, [type]: value }))}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition mobile:px-2 mobile:text-[11px] ${
+                      order[type] === value ? 'bg-indigo-700 text-white' : 'text-white/65 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            }
           >
             <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 wide:grid-cols-7 ultra:grid-cols-8">
               {films.map((film) => (

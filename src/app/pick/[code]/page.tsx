@@ -1,6 +1,7 @@
 'use client'
-import { getTrailers, matchesFilters } from '@/api/tmdb-api'
+import { getTrailers, matchesFilters, PickFilters } from '@/api/tmdb-api'
 import Container from '@/components/Container'
+import Filters from '@/components/pick/Filters'
 import Image from '@/components/Image'
 import Loading from '@/components/Loading'
 import PickResult from '@/components/pick/PickResult'
@@ -17,7 +18,7 @@ import { FcGoogle } from 'react-icons/fc'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MdCheck, MdCheckCircle, MdContentCopy, MdPlayArrow, MdShare, MdStar, MdWorkspacePremium } from 'react-icons/md'
+import { MdCheck, MdCheckCircle, MdContentCopy, MdPlayArrow, MdShare, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
 
 const POLL_MS = 2000
 type Reveal = 'idle' | 'countdown' | 'reel' | 'shown'
@@ -41,6 +42,7 @@ export default function Room() {
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [draft, setDraft] = useState<PickFilters | null>(null) // the host is changing the filters
   const [name, setName] = useState('')
   const [copied, setCopied] = useState(false)
   const [canShare, setCanShare] = useState(false)
@@ -82,8 +84,10 @@ export default function Room() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       setRoom(data)
+      return true
     } catch (e: any) {
       setError(e?.message || 'Something went wrong. Please try again.')
+      return false
     } finally {
       setBusy(false)
     }
@@ -216,9 +220,42 @@ export default function Room() {
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Room {room.code}</p>
         <h1 className="mt-1 text-2xl font-semibold lg:text-3xl">Pick with friends</h1>
         <p className="mt-2 text-sm text-white/60">{summary}</p>
+        {room.isHost && !draft && (
+          <button
+            onClick={() => setDraft(room.filters)}
+            className="mx-auto mt-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-indigo-300 transition hover:bg-white/[0.06]"
+          >
+            <MdTune size={17} />
+            Change filters
+          </button>
+        )}
       </div>
 
-      {!room.joined && listsRoom && authStatus !== 'authenticated' ? (
+      {draft ? (
+        <div className="flex flex-col items-center gap-6">
+          <Filters value={draft} onChange={setDraft} />
+          {room.status !== 'lobby' && (
+            <p className="text-sm text-white/60">This ends the current round. Everyone stays in the room.</p>
+          )}
+          <div className="flex gap-3">
+            <button onClick={() => setDraft(null)} className={GHOST}>
+              Cancel
+            </button>
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (await act('filters', { filters: draft })) {
+                  setDraft(null)
+                  scrollTo({ top: 0, behavior: 'smooth' })
+                }
+              }}
+              className={BTN}
+            >
+              Save filters
+            </button>
+          </div>
+        </div>
+      ) : !room.joined && listsRoom && authStatus !== 'authenticated' ? (
         <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
           <p className="font-semibold">{host} invited you to pick something to watch</p>
           <p className="text-white/60">

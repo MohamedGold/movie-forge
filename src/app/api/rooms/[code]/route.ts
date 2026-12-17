@@ -5,6 +5,7 @@ import {
   MAX_PLAYERS,
   chooseCandidates,
   cleanCode,
+  cleanFilters,
   cleanId,
   cleanName,
   rooms,
@@ -120,6 +121,20 @@ export async function POST(req: NextRequest, { params }: Ctx) {
             { $set: { status: 'done', ...tally(now) } }
           )
         }
+        break
+      }
+
+      // the host picks new filters: the room goes back to the lobby, everyone stays in
+      case 'filters': {
+        if (me !== room.hostId) return fail('Only the host can change the filters', 403)
+        const filters = cleanFilters(body?.filters)
+        if (filters.source === 'lists' && !(await getServerSession(authOptions))?.user?.email) {
+          return fail('Sign in to pick from your lists', 401)
+        }
+        await col.updateOne(
+          { _id: code },
+          { $set: { filters, status: 'lobby', candidates: [], votes: {}, winnerId: null, tiedIds: [] } }
+        )
         break
       }
 
