@@ -12,16 +12,18 @@ import TrailerModal from '../TrailerModal'
 // The chosen title, big: poster, facts and what to do next
 export default function PickResult({ film, children }: { film: Film; children?: React.ReactNode }) {
   const [trailer, setTrailer] = useState('')
+  const [moreTrailers, setMoreTrailers] = useState<string[]>([])
   const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
 
   const playTrailer = async () => {
-    const [first] = await getTrailers(film.mediaType, film.id)
+    const [first, ...rest] = await getTrailers(film.mediaType, film.id)
+    setMoreTrailers(rest.map((t) => t.key))
     setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
   }
 
   return (
     <div className="mx-auto flex max-w-3xl animate-[menuIn_.4s_ease-out] gap-6 rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10 mobile:flex-col mobile:items-center mobile:p-4 mobile:text-center">
-      <TrailerModal src={trailer} onHide={() => setTrailer('')} />
+      <TrailerModal src={trailer} alternates={moreTrailers} onHide={() => setTrailer('')} />
       <Link
         href={`/${film.mediaType}/${film.id}`}
         className="aspect-[2/3] w-40 shrink-0 self-start overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"

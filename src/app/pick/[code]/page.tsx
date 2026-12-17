@@ -47,6 +47,7 @@ export default function Room() {
   const [copied, setCopied] = useState(false)
   const [canShare, setCanShare] = useState(false)
   const [trailer, setTrailer] = useState('')
+  const [moreTrailers, setMoreTrailers] = useState<string[]>([])
   const [reveal, setReveal] = useState<Reveal>('idle')
   const [count, setCount] = useState(3)
   const shownRound = useRef(0)
@@ -136,7 +137,8 @@ export default function Room() {
   }
 
   const playTrailer = async (f: RoomFilm) => {
-    const [first] = await getTrailers(f.mediaType, f.id)
+    const [first, ...rest] = await getTrailers(f.mediaType, f.id)
+    setMoreTrailers(rest.map((t) => t.key))
     setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
   }
 
@@ -214,7 +216,7 @@ export default function Room() {
 
   return (
     <Container className="flex min-h-[calc(100vh_-_200px)] flex-col gap-7 py-10 mobile:py-6">
-      <TrailerModal src={trailer} onHide={() => setTrailer('')} />
+      <TrailerModal src={trailer} alternates={moreTrailers} onHide={() => setTrailer('')} />
 
       <div className="text-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Room {room.code}</p>
@@ -341,13 +343,13 @@ export default function Room() {
             {room.myVote ? 'Vote in! You can still change it.' : 'Tap the one you want to watch'}
           </p>
           {/* wrapping row, not a grid: a short round stays centred; widths = 2 / 3 / 5 per row with gap-4 */}
-          <div className="flex w-full max-w-4xl flex-wrap justify-center gap-4">
+          <div className="flex w-full max-w-4xl flex-wrap justify-center gap-4 lg:max-w-6xl lg:gap-5">
             {room.candidates.map((f) => {
               const mine = room.myVote === f.id
               return (
                 <div
                   key={f.id}
-                  className="flex w-[calc(50%-8px)] flex-col gap-2 vs:w-[calc(33.333%-10.67px)] md:w-[calc(20%-12.8px)]"
+                  className="flex w-[calc(50%-8px)] flex-col gap-2 vs:w-[calc(33.333%-10.67px)] md:w-[calc(20%-12.8px)] lg:w-[calc(20%-16px)]"
                 >
                   <button
                     disabled={busy}
@@ -363,7 +365,7 @@ export default function Room() {
                       </span>
                     )}
                   </button>
-                  <p className="line-clamp-1 text-center text-sm font-semibold">{f.title}</p>
+                  <p className="flex-1 text-center text-sm font-semibold leading-snug lg:text-base">{f.title}</p>
                   {listsRoom && (
                     <p className={`line-clamp-1 text-center text-xs ${f.owners?.length ? 'text-indigo-300' : 'text-white/40'}`}>
                       {f.owners?.length ? `In ${f.owners.join(' & ')}'s list` : 'Suggested'}

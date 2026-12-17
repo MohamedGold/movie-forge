@@ -146,6 +146,7 @@ export default function Film(props: Props) {
       <TrailerModal
         onHide={() => setTrailerModelSrc('')}
         src={trailerModelSrc}
+        alternates={trailers.map((t) => t.key).filter((k) => !trailerModelSrc.includes(k))}
       />
 
       <div className="h-[300px] left-0 right-0 top-0 relative [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">

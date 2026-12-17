@@ -309,6 +309,30 @@ export const getCasts = async (
   return []
 }
 
+// TMDB has no video for some anime: ask AniList (free, no key), which lists a trailer for many of them
+const animeTrailer = async (mediaType: MediaType, id: number): Promise<Trailer[]> => {
+  try {
+    const { data: d } = await axiosClient.get<any>(`/${mediaType}/${id}`)
+    const isAnime = d.original_language === 'ja' && d.genres?.some((g: { id: number }) => g.id === ANIMATION)
+    if (!isAnime) return []
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: 'query($s:String,$f:[MediaFormat]){Media(search:$s,type:ANIME,format_in:$f){trailer{id site}}}',
+        variables: {
+          s: d.name ?? d.title,
+          f: mediaType === 'movie' ? ['MOVIE'] : ['TV', 'TV_SHORT', 'ONA'],
+        },
+      }),
+    })
+    const trailer = (await res.json())?.data?.Media?.trailer
+    return trailer?.site === 'youtube' ? [{ id: 0, key: trailer.id as string }] : []
+  } catch {
+    return []
+  }
+}
+
 export const getTrailers = async (
   mediaType: MediaType,
   id: number
@@ -319,7 +343,10 @@ export const getTrailers = async (
       AxiosResponse<{
         results: any[]
       }>
-    >(`/${mediaType}/${id}/videos`)
+    >(`/${mediaType}/${id}/videos`, {
+      // Japanese too: many anime only have their trailer in Japanese
+      params: { include_video_language: 'en,ja,null' },
+    })
 
     const youtube = data.results.filter((res) => res.site.toLowerCase() === 'youtube')
     const trailers = youtube.filter((res) => res.name.toLowerCase().includes('trailer'))
@@ -327,8 +354,10 @@ export const getTrailers = async (
     const rank = (res: any) =>
       (res.type === 'Trailer' ? 0 : res.type === 'Teaser' ? 4 : 8) +
       (res.official ? 0 : 2) +
-      (/official trailer/i.test(res.name) ? 0 : 1)
+      (/official trailer/i.test(res.name) ? 0 : 1) +
+      (res.iso_639_1 === 'en' ? 0 : 1)
     // no video named "trailer": a teaser or clip still beats nothing
+    if (!youtube.length) return animeTrailer(mediaType, id)
     return (trailers.length ? trailers : youtube)
       .sort(
         (a, b) =>
@@ -526,11 +555,18 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     params[f.mediaType === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte'] = since
   }
   const get = (page: number) =>
-    axiosClient.get<{ results: unknown[]; total_pages: number }>(`/discover/${f.mediaType}`, {
+    axiosClient.get<{ results: unknown[]; total_pages: number; total_results: number }>(`/discover/${f.mediaType}`, {
       params: { ...params, page },
     })
   try {
-    const first = await get(1)
+    let first = await get(1)
+    // too few titles (new Egyptian films get a handful of votes): loosen the rating bar step by step
+    // never below rated-by-someone and 5+/10: unrated and badly rated titles aren't worth a movie night
+    for (const loose of [{ 'vote_count.gte': 5 }, { 'vote_count.gte': 1, 'vote_average.gte': 6 }, { 'vote_count.gte': 1, 'vote_average.gte': 5 }]) {
+      if (first.data.total_results >= Math.min(count, 5)) break
+      Object.assign(params, loose)
+      first = await get(1)
+    }
     // the top pages hold the titles people actually know
     const page = 1 + Math.floor(Math.random() * Math.min(first.data.total_pages, 8))
     const { data } = page === 1 ? first : await get(page)

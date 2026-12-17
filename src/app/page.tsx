@@ -28,12 +28,14 @@ export default function Home() {
   const [topRatedMovie, setTopRatedMovie] = useState<Film[]>([])
 
   const [trailerModelSrc, setTrailerModelSrc] = useState('')
+  const [moreTrailers, setMoreTrailers] = useState<string[]>([])
   const [autoplay, setAutoplay] = useState(true) // Control autoplay
 
   const globalContext = useGlobalContext()
 
   const playTrailer = async (film: Film) => {
     const trailers = await getTrailers(film.mediaType, film.id)
+    setMoreTrailers(trailers.slice(1).map((t) => t.key))
     // 'none' makes the modal say there is no trailer instead of failing silently
     setTrailerModelSrc(
       trailers[0] ? `https://www.youtube.com/embed/${trailers[0].key}?autoplay=0` : 'none'
@@ -165,6 +167,7 @@ export default function Home() {
       <TrailerModal
         onHide={handleModalClose}
         src={trailerModelSrc}
+        alternates={moreTrailers}
       ></TrailerModal>
 
       {/* trendings */}

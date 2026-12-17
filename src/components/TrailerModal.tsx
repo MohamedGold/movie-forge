@@ -1,14 +1,17 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MdClose, MdVideocamOff } from 'react-icons/md'
 
 interface Props {
   src: string | null
   onHide: () => void
+  alternates?: string[] // more YouTube keys to try when one can't play here (deleted, blocked, no embedding)
 }
 
 export default function TrailerModal(props: Props) {
   const [show, setShow] = useState(false)
+  const [tries, setTries] = useState(0) // how many videos failed so far
+  const frame = useRef<HTMLIFrameElement>(null)
 
   const hide = () => {
     setShow(false)
@@ -17,7 +20,20 @@ export default function TrailerModal(props: Props) {
 
   useEffect(() => {
     if (props.src) setShow(true)
+    setTries(0)
   }, [props.src])
+
+  // YouTube's player reports errors by postMessage once told someone is listening
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || !/^https:\/\/(www\.)?youtube\.com$/.test(e.origin)) return
+      try {
+        if (JSON.parse(e.data)?.event === 'onError') setTries((n) => n + 1)
+      } catch {}
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -27,9 +43,13 @@ export default function TrailerModal(props: Props) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  const urls = props.src && props.src !== 'none'
+    ? [props.src, ...(props.alternates ?? []).map((k) => `https://www.youtube.com/embed/${k}?autoplay=0`)]
+    : []
+  const current = urls[tries]
+  const missing = !current
   // the src already carries a query string (?autoplay=0)
-  const missing = props.src === 'none'
-  const src = props.src && !missing ? `${props.src}${props.src.includes('?') ? '&' : '?'}vq=hd720` : ''
+  const src = current ? `${current}&vq=hd720&enablejsapi=1` : ''
 
   return (
     <div
@@ -55,12 +75,17 @@ export default function TrailerModal(props: Props) {
           {show && missing && (
             <div className="grid h-full w-full place-items-center content-center gap-2 text-white/50">
               <MdVideocamOff size={40} />
-              <p className="text-sm font-medium">No trailer available for this title yet</p>
+              <p className="text-sm font-medium">
+                {tries ? "The trailer can't be played here" : 'No trailer available for this title yet'}
+              </p>
             </div>
           )}
           {show && !missing && (
             <iframe
+              key={src}
+              ref={frame}
               src={src}
+              onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*')}
               title="Trailer"
               className="h-full w-full"
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
