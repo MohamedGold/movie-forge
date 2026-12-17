@@ -1,4 +1,4 @@
-import type { PickFilters } from '@/api/tmdb-api'
+import { ANIME, type PickFilters } from '@/api/tmdb-api'
 import { countryName } from '@/countries'
 import type { Genre } from '@/interfaces'
 
@@ -12,7 +12,7 @@ export const filtersSummary = (f: PickFilters, genres: Genre[]) =>
         : 'Movies',
     f.genres.length
       ? f.genres
-          .map((id) => genres.find((g) => g.id === id)?.name)
+          .map((id) => (id === ANIME ? 'Anime' : genres.find((g) => g.id === id)?.name))
           .filter(Boolean)
           .join(', ')
       : 'any genre',

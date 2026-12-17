@@ -480,13 +480,19 @@ export type PickFilters = {
 
 const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
 
+// Pick for Me's own "Anime" genre: TMDB files anime under Animation, and tells it apart only by keyword
+export const ANIME = -1
+const ANIMATION = 16
+const ANIME_KEYWORD = 210024
+
 // Does a saved title fit the filters? Used when picking from My List
 export const matchesFilters = (
   f: Pick<Film, 'mediaType' | 'genreIds' | 'releaseDate'>,
   filters: PickFilters
 ) =>
   f.mediaType === filters.mediaType &&
-  (!filters.genres.length || f.genreIds?.some((g) => filters.genres.includes(g))) &&
+  // shortcut: saved titles carry no keywords, so in My List Anime matches any animation
+  filters.genres.every((g) => f.genreIds?.includes(g === ANIME ? ANIMATION : g)) &&
   (!filters.recent || (!!f.releaseDate && Date.parse(f.releaseDate) >= Date.now() - TWO_YEARS))
 
 // Well-rated titles that match the filters, from a random results page, shuffled.
@@ -499,7 +505,12 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     'vote_count.gte': f.country ? (f.mediaType === 'movie' ? 20 : 10) : f.mediaType === 'movie' ? 300 : 100,
   }
   if (f.country) params.with_origin_country = f.country
-  if (f.genres.length) params.with_genres = f.genres.join('|') // any of the chosen genres
+  // every chosen genre, not any of them: Animation + Crime + Drama means all three
+  const anime = f.genres.includes(ANIME)
+  const genres = Array.from(new Set(f.genres.map((g) => (g === ANIME ? ANIMATION : g))))
+  if (genres.length) params.with_genres = genres.join(',')
+  if (anime) params.with_keywords = ANIME_KEYWORD
+  else if (genres.includes(ANIMATION)) params.without_keywords = ANIME_KEYWORD // Animation = not anime
   if (f.mediaType === 'tv') params.without_genres = NOT_ACTING_GENRES.join(',')
   if (f.recent) {
     const since = new Date(Date.now() - TWO_YEARS).toISOString().slice(0, 10)

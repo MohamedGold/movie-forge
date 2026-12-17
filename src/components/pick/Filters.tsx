@@ -1,6 +1,6 @@
 'use client'
 import { COUNTRIES } from '@/countries'
-import { PickFilters } from '@/api/tmdb-api'
+import { ANIME, PickFilters } from '@/api/tmdb-api'
 import { useGlobalContext } from '@/app/RootLayout'
 
 // talk, news and reality shows aren't something you pick for a movie night
@@ -66,7 +66,7 @@ export default function Filters({
           <button className={pill(!value.genres.length)} onClick={() => onChange({ ...value, genres: [] })}>
             Any
           </button>
-          {list.map((g) => (
+          {list.flatMap((g) => [g, ...(g.id === 16 ? [{ id: ANIME, name: 'Anime' }] : [])]).map((g) => (
             <button key={g.id} className={pill(value.genres.includes(g.id))} onClick={() => toggleGenre(g.id)}>
               {g.name}
             </button>
