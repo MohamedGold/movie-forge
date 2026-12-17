@@ -23,7 +23,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
 
   return (
     <div className="mx-auto flex max-w-3xl animate-[menuIn_.4s_ease-out] gap-6 rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10 mobile:flex-col mobile:items-center mobile:p-4 mobile:text-center">
-      <TrailerModal src={trailer} alternates={moreTrailers} onHide={() => setTrailer('')} />
+      <TrailerModal src={trailer} alternates={moreTrailers} film={film} onHide={() => setTrailer('')} />
       <Link
         href={`/${film.mediaType}/${film.id}`}
         className="aspect-[2/3] w-40 shrink-0 self-start overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"

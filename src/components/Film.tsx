@@ -146,6 +146,7 @@ export default function Film(props: Props) {
       <TrailerModal
         onHide={() => setTrailerModelSrc('')}
         src={trailerModelSrc}
+        film={film ?? undefined}
         alternates={trailers.map((t) => t.key).filter((k) => !trailerModelSrc.includes(k))}
       />
 
@@ -194,10 +195,11 @@ export default function Film(props: Props) {
             {film.description}
           </p>
           <div className="flex flex-wrap items-center gap-2 mobile:mx-auto mobile:justify-center">
-            {trailers.length > 0 && (
+            {/* always offered: with no TMDB trailer the modal searches YouTube, or says it isn't out yet */}
+            {(
               <button
                 type="button"
-                onClick={() => playTrailer(trailers[0].key)}
+                onClick={() => (trailers[0] ? playTrailer(trailers[0].key) : setTrailerModelSrc('none'))}
                 className="flex items-center gap-2 rounded-full bg-indigo-800/90 px-5 py-2 text-sm font-semibold backdrop-blur-sm shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-700"
               >
                 <MdPlayArrow size={20} />

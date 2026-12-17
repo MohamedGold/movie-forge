@@ -48,6 +48,7 @@ export default function Room() {
   const [canShare, setCanShare] = useState(false)
   const [trailer, setTrailer] = useState('')
   const [moreTrailers, setMoreTrailers] = useState<string[]>([])
+  const [trailerFilm, setTrailerFilm] = useState<RoomFilm>()
   const [reveal, setReveal] = useState<Reveal>('idle')
   const [count, setCount] = useState(3)
   const shownRound = useRef(0)
@@ -139,6 +140,7 @@ export default function Room() {
   const playTrailer = async (f: RoomFilm) => {
     const [first, ...rest] = await getTrailers(f.mediaType, f.id)
     setMoreTrailers(rest.map((t) => t.key))
+    setTrailerFilm(f)
     setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
   }
 
@@ -216,7 +218,7 @@ export default function Room() {
 
   return (
     <Container className="flex min-h-[calc(100vh_-_200px)] flex-col gap-7 py-10 mobile:py-6">
-      <TrailerModal src={trailer} alternates={moreTrailers} onHide={() => setTrailer('')} />
+      <TrailerModal src={trailer} alternates={moreTrailers} film={trailerFilm} onHide={() => setTrailer('')} />
 
       <div className="text-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Room {room.code}</p>

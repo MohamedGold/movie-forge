@@ -6,11 +6,17 @@ interface Props {
   src: string | null
   onHide: () => void
   alternates?: string[] // more YouTube keys to try when one can't play here (deleted, blocked, no embedding)
+  // the title being shown: once every known trailer fails, YouTube is searched for it
+  film?: { title: string; releaseDate?: string }
 }
+
+const embed = (key: string) => `https://www.youtube.com/embed/${key}?autoplay=0`
 
 export default function TrailerModal(props: Props) {
   const [show, setShow] = useState(false)
   const [tries, setTries] = useState(0) // how many videos failed so far
+  const [found, setFound] = useState<string[]>([]) // from the YouTube search
+  const [search, setSearch] = useState<'idle' | 'busy' | 'done'>('idle')
   const frame = useRef<HTMLIFrameElement>(null)
 
   const hide = () => {
@@ -21,6 +27,8 @@ export default function TrailerModal(props: Props) {
   useEffect(() => {
     if (props.src) setShow(true)
     setTries(0)
+    setFound([])
+    setSearch('idle')
   }, [props.src])
 
   // YouTube's player reports errors by postMessage once told someone is listening
@@ -43,11 +51,27 @@ export default function TrailerModal(props: Props) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  const urls = props.src && props.src !== 'none'
-    ? [props.src, ...(props.alternates ?? []).map((k) => `https://www.youtube.com/embed/${k}?autoplay=0`)]
-    : []
+  const known = props.src && props.src !== 'none' ? [props.src, ...(props.alternates ?? []).map(embed)] : []
+  const urls = [...known, ...found.map(embed).filter((u) => !known.some((k) => k.startsWith(u)))]
   const current = urls[tries]
-  const missing = !current
+
+  const film = props.film
+  const released = !film?.releaseDate || Date.parse(film.releaseDate) <= Date.now()
+  const year = film?.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
+  const query = film ? `${film.title} ${year} trailer`.replace(/\s+/g, ' ') : ''
+
+  // nothing left to try: look the trailer up on YouTube (only for titles that are already out)
+  useEffect(() => {
+    if (!show || current || search !== 'idle' || !query || !released) return
+    setSearch('busy')
+    fetch(`/api/trailer-search?q=${encodeURIComponent(query)}`)
+      .then((r) => r.json())
+      .then((d) => setFound(Array.isArray(d.keys) ? d.keys : []))
+      .catch(() => {})
+      .finally(() => setSearch('done'))
+  }, [show, current, search, query, released])
+
+  const searching = !current && search !== 'done' && !!query && released
   // the src already carries a query string (?autoplay=0)
   const src = current ? `${current}&vq=hd720&enablejsapi=1` : ''
 
@@ -72,27 +96,35 @@ export default function TrailerModal(props: Props) {
           <MdClose size={22} />
         </button>
         <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl shadow-indigo-950/40 ring-1 ring-white/10">
-          {show && missing && (
-            <div className="grid h-full w-full place-items-center content-center gap-2 text-white/50">
-              <MdVideocamOff size={40} />
-              <p className="text-sm font-medium">
-                {tries ? "The trailer's owner only lets it play on YouTube" : 'No trailer available for this title yet'}
-              </p>
-              {/* embedding blocked by the owner can't be worked around here, but YouTube itself plays it */}
-              {!!tries && (
-                <a
-                  href={urls[0].replace('/embed/', '/watch?v=').replace('?autoplay=0', '')}
-                  target="_blank"
-                  rel="noopener"
-                  className="mt-2 flex items-center gap-2 rounded-full bg-indigo-700 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"
-                >
-                  Watch on YouTube
-                  <MdOpenInNew size={16} />
-                </a>
+          {show && !current && (
+            <div className="grid h-full w-full place-items-center content-center gap-2 px-6 text-center text-white/50">
+              {searching ? (
+                <p className="animate-pulse text-sm font-medium">Looking for a trailer…</p>
+              ) : (
+                <>
+                  <MdVideocamOff size={40} />
+                  <p className="text-sm font-medium">
+                    {!released
+                      ? `No trailer yet. It comes out ${new Date(film!.releaseDate!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+                      : "Couldn't find a trailer that plays here"}
+                  </p>
+                  {/* last resort, in a new tab: YouTube's own results for the title */}
+                  {released && query && (
+                    <a
+                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="mt-2 flex items-center gap-2 rounded-full bg-indigo-700 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"
+                    >
+                      Search on YouTube
+                      <MdOpenInNew size={16} />
+                    </a>
+                  )}
+                </>
               )}
             </div>
           )}
-          {show && !missing && (
+          {show && current && (
             <iframe
               key={src}
               ref={frame}

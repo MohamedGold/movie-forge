@@ -309,7 +309,7 @@ export const getCasts = async (
   return []
 }
 
-// TMDB has no video for some anime: ask AniList (free, no key), which lists a trailer for many of them
+// AniList (free, no key, mirrors MyAnimeList) lists a trailer for most anime; empty for anything else
 const animeTrailer = async (mediaType: MediaType, id: number): Promise<Trailer[]> => {
   try {
     const { data: d } = await axiosClient.get<any>(`/${mediaType}/${id}`)
@@ -358,14 +358,16 @@ export const getTrailers = async (
       // English first: Japanese studio trailers often refuse to play on other sites
       (res.iso_639_1 === 'en' ? 0 : 16)
     // no video named "trailer": a teaser or clip still beats nothing
-    if (!youtube.length) return animeTrailer(mediaType, id)
-    return (trailers.length ? trailers : youtube)
+    const sorted: Trailer[] = (trailers.length ? trailers : youtube)
       .sort(
         (a, b) =>
           rank(a) - rank(b) ||
           String(b.published_at ?? '').localeCompare(String(a.published_at ?? ''))
       )
       .map((res) => ({ id: res.id, key: res.key }))
+    // anime: AniList often lists another upload, worth a try when TMDB's are blocked in the viewer's country
+    const extra = (await animeTrailer(mediaType, id)).filter((t) => !sorted.some((s) => s.key === t.key))
+    return [...sorted, ...extra]
   } catch (error) {
     console.error(error)
     return []
