@@ -140,8 +140,13 @@ export const viewWithTitles = async (room: RoomDoc, me: string | null) =>
 
 // The round's titles: from everyone's My List when the room asks for it, topped up from TMDB
 export const chooseCandidates = async (room: RoomDoc): Promise<RoomFilm[]> => {
+  // titles from the round before go last, so asking again brings different ones when there are
+  const seen = (f: { id: number }) => (room.candidates.some((c) => c.id === f.id) ? 1 : 0)
+  const freshFirst = <T extends { id: number }>(films: T[]) => films.sort((a, b) => seen(a) - seen(b))
   if (room.filters.source !== 'lists') {
-    return (await pickCandidates(room.filters, CANDIDATES)).map(toRoomFilm)
+    return freshFirst(await pickCandidates(room.filters, CANDIDATES * 3))
+      .slice(0, CANDIDATES)
+      .map(toRoomFilm)
   }
   const pool = new Map<string, RoomFilm & { owners: string[] }>()
   for (const [player, items] of await fittingLists(room)) {
@@ -155,10 +160,10 @@ export const chooseCandidates = async (room: RoomDoc): Promise<RoomFilm[]> => {
   }
   // titles more of you saved come first, the rest in random order
   const picked = shuffle([...pool.values()])
-    .sort((a, b) => b.owners.length - a.owners.length)
+    .sort((a, b) => seen(a) - seen(b) || b.owners.length - a.owners.length)
     .slice(0, CANDIDATES)
   if (picked.length < CANDIDATES) {
-    const extra = await pickCandidates(room.filters, CANDIDATES * 3)
+    const extra = freshFirst(await pickCandidates(room.filters, CANDIDATES * 3))
     for (const f of extra) {
       if (picked.length >= CANDIDATES) break
       if (!picked.some((p) => p.id === f.id)) picked.push({ ...toRoomFilm(f), owners: [] })

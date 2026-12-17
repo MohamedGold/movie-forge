@@ -18,7 +18,7 @@ import { FcGoogle } from 'react-icons/fc'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MdCheck, MdCheckCircle, MdContentCopy, MdPlayArrow, MdShare, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
+import { MdCheck, MdCheckCircle, MdContentCopy, MdPlayArrow, MdShare, MdRefresh, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
 
 const POLL_MS = 2000
 type Reveal = 'idle' | 'countdown' | 'reel' | 'shown'
@@ -396,10 +396,25 @@ export default function Room() {
           </p>
           {emptyNote}
           {players}
-          {room.isHost && votedCount > 0 && votedCount < room.players.length && (
-            <button disabled={busy} onClick={() => act('reveal')} className={GHOST}>
-              Reveal now
-            </button>
+          {room.isHost && (
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (votedCount && !confirm('Show 5 other titles? The votes so far are cleared.')) return
+                  act('again')
+                }}
+                className={`${GHOST} flex items-center gap-2`}
+              >
+                <MdRefresh size={18} />
+                {busy ? 'Finding titles…' : 'Show other titles'}
+              </button>
+              {votedCount > 0 && votedCount < room.players.length && (
+                <button disabled={busy} onClick={() => act('reveal')} className={GHOST}>
+                  Reveal now
+                </button>
+              )}
+            </div>
           )}
         </div>
       ) : reveal === 'countdown' ? (
