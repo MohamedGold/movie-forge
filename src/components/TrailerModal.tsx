@@ -16,6 +16,7 @@ export default function TrailerModal(props: Props) {
   const [show, setShow] = useState(false)
   const [tries, setTries] = useState(0) // how many videos failed so far
   const [found, setFound] = useState<string[]>([]) // from the YouTube search
+  const [ytQuery, setYtQuery] = useState('') // the search the server used (original name and language)
   const [search, setSearch] = useState<'idle' | 'busy' | 'done'>('idle')
   const frame = useRef<HTMLIFrameElement>(null)
 
@@ -28,6 +29,7 @@ export default function TrailerModal(props: Props) {
     if (props.src) setShow(true)
     setTries(0)
     setFound([])
+    setYtQuery('')
     setSearch('idle')
   }, [props.src])
 
@@ -61,19 +63,22 @@ export default function TrailerModal(props: Props) {
   const year = film?.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
   const query = film ? `${film.title} ${year} trailer`.replace(/\s+/g, ' ') : ''
 
-  // nothing left to try: look the trailer up on YouTube (only for titles that are already out)
+  // nothing left to try: look the trailer up on YouTube, even before release (TMDB often lacks a new teaser)
   useEffect(() => {
-    if (!show || loading || current || search !== 'idle' || !query || !released) return
+    if (!show || loading || current || search !== 'idle' || !query) return
     setSearch('busy')
     // the server looks the title up on TMDB (original name, language) and searches with that
-    fetch(`/api/trailer-search?type=${film!.mediaType}&id=${film!.id}`)
+    fetch(`/api/trailer-search?type=${film!.mediaType}&id=${film!.id}`, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setFound(Array.isArray(d.keys) ? d.keys : []))
+      .then((d) => {
+        setFound(Array.isArray(d.keys) ? d.keys : [])
+        if (typeof d.q === 'string') setYtQuery(d.q)
+      })
       .catch(() => {})
       .finally(() => setSearch('done'))
-  }, [show, loading, current, search, query, released])
+  }, [show, loading, current, search, query])
 
-  const searching = loading || (!current && search !== 'done' && !!query && released)
+  const searching = loading || (!current && search !== 'done' && !!query)
   // the src already carries a query string (?autoplay=0)
   const src = current ? `${current}&vq=hd720&enablejsapi=1` : ''
 
@@ -114,9 +119,9 @@ export default function TrailerModal(props: Props) {
                       : "Couldn't find a trailer that plays here"}
                   </p>
                   {/* last resort, in a new tab: YouTube's own results for the title */}
-                  {released && query && (
+                  {query && (
                     <a
-                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(ytQuery || query)}`}
                       target="_blank"
                       rel="noopener"
                       className="mt-2 flex items-center gap-2 rounded-full bg-indigo-700 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"

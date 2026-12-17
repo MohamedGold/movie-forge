@@ -3,10 +3,10 @@ import { getDb } from '@/lib/mongodb'
 
 export const dynamic = 'force-dynamic'
 
-type CacheDoc = { _id: string; keys: string[]; at: Date }
+type CacheDoc = { _id: string; keys: string[]; q?: string; at: Date }
 const DAY = 24 * 3600 * 1000
 const TRAILER = /trailer|teaser|\bpv\b|promo|preview|予告|tráiler|bande[- ]annonce|fragman|예고편|اعلان|إعلان|برومو|تريلر/i
-const NOT_TRAILER = /episode|\bep\.? ?\d|full (movie|episode|anime|series)|eng(lish)? (sub|dub)|reaction|review|explained|breakdown|recap|ending|opening|\bost\b|fan[- ]?made|concept|الحلقة|مراجعة/i
+const NOT_TRAILER = /episode|\bep\.? ?\d|full (movie|episode|anime|series)|eng(lish)? (sub|dub)|reaction|review|explained|breakdown|recap|ending|opening|\bost\b|fan[- ]?made|concept|gameplay|game ?trailers|\bvideo ?game|الحلقة|مراجعة/i
 // "trailer" in the title's own language: an Egyptian film's trailer is titled اعلان, not trailer
 const TRAILER_WORD: Record<string, string> = { ar: 'اعلان', ja: 'PV', ko: '예고편', es: 'tráiler', fr: 'bande annonce', tr: 'fragman' }
 
@@ -20,6 +20,9 @@ const norm = (s: string) =>
     .replace(/[\u064B-\u0652]/g, '') // harakat
     .replace(new RegExp('[^\\p{L}\\p{N}]+', 'gu'), ' ')
     .trim()
+// a one-word name ("Snack", "تصبيرة") also turns up ads and clips: those videos must say they're about a film or show
+const SCREEN_WORD = /film|movie|series|season|anime|cinema|فيلم|مسلسل|سينما|映画|アニメ|영화|드라마/i
+
 // the part of a name a video title will carry: before any subtitle, at most 3 words
 const nameKey = (name: string) => norm(name.split(/[:\-–(|]/)[0]).split(' ').slice(0, 3).join(' ')
 
@@ -40,7 +43,7 @@ export async function GET(req: NextRequest) {
     col = (await getDb()).collection<CacheDoc>('trailerSearches')
     await col.createIndex({ at: 1 }, { expireAfterSeconds: (30 * DAY) / 1000 })
     const hit = await col.findOne({ _id: id })
-    if (hit) return NextResponse.json({ keys: hit.keys })
+    if (hit) return NextResponse.json({ keys: hit.keys, q: hit.q })
   } catch {
     col = null // no cache today: still search
   }
@@ -79,15 +82,20 @@ export async function GET(req: NextRequest) {
       keys = (data.items ?? [])
         .filter((i: any) => {
           const t = String(i.snippet?.title ?? '')
-          return TRAILER.test(t) && !NOT_TRAILER.test(t) && names.some((n) => ` ${norm(t)} `.includes(` ${n} `))
+          return (
+            TRAILER.test(t) &&
+            !NOT_TRAILER.test(t) &&
+            names.some((n) => ` ${norm(t)} `.includes(` ${n} `) && (n.includes(' ') || SCREEN_WORD.test(t)))
+          )
         })
         .map((i: any) => i.id?.videoId)
         .filter(Boolean)
         .slice(0, 8)
       if (keys.length) break
     }
-    await col?.updateOne({ _id: id }, { $set: { keys, at: new Date() } }, { upsert: true }).catch(() => {})
-    return NextResponse.json({ keys })
+    // q: the search in the title's own language, for the "Search on YouTube" link
+    await col?.updateOne({ _id: id }, { $set: { keys, q: queries[0], at: new Date() } }, { upsert: true }).catch(() => {})
+    return NextResponse.json({ keys, q: queries[0] })
   } catch {
     return NextResponse.json({ keys: [] })
   }
