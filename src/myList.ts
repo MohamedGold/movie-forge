@@ -70,6 +70,14 @@ export const useMyListSync = () => {
     if (status === 'authenticated') syncAfterSignIn()
     if (status === 'unauthenticated') set({ status: 'guest', list: [] })
   }, [status])
+
+  // coming back from another tab: pick up titles added there
+  useEffect(() => {
+    if (status !== 'authenticated') return
+    const refresh = () => document.visibilityState === 'visible' && api().catch(() => {})
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [status])
 }
 
 export const useMyList = () => {

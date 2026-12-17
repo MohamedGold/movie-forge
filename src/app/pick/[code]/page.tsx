@@ -166,8 +166,13 @@ export default function Room() {
   const winner = room.candidates.find((c) => c.id === room.winnerId)
   const listsRoom = room.filters.source === 'lists'
   // nothing of mine fits this room: say so, I can still vote
+  // in the lobby the server's count is the truth; before joining, this page's copy of my list
+  const myTitles = room.players.find((p) => p.isMe)?.titles
   const myListEmpty =
-    listsRoom && listStatus === 'ready' && !list.some((f) => matchesFilters(f, room.filters))
+    listsRoom &&
+    (myTitles !== undefined
+      ? myTitles === 0
+      : listStatus === 'ready' && !list.some((f) => matchesFilters(f, room.filters)))
   const noun = room.filters.mediaType === 'tv' ? 'shows' : 'movies'
   // opens in a new tab so the room stays open
   const addLink = (label: string) => (
@@ -283,8 +288,14 @@ export default function Room() {
               <button disabled={busy || room.players.length < 2} onClick={() => act('start')} className={BTN}>
                 {busy ? 'Finding titles…' : 'Start'}
               </button>
-              {room.players.length < 2 && (
+              {room.players.length < 2 ? (
                 <p className="animate-pulse text-sm text-white/60">Waiting for at least one friend to join…</p>
+              ) : (
+                room.players.every((p) => p.titles === 0) && (
+                  <p className="max-w-xs text-sm text-white/60">
+                    Nobody&apos;s list has {noun} that fit this room, so you&apos;ll get suggestions.
+                  </p>
+                )
               )}
             </div>
           ) : (
