@@ -355,7 +355,8 @@ export const getTrailers = async (
       (res.type === 'Trailer' ? 0 : res.type === 'Teaser' ? 4 : 8) +
       (res.official ? 0 : 2) +
       (/official trailer/i.test(res.name) ? 0 : 1) +
-      (res.iso_639_1 === 'en' ? 0 : 1)
+      // English first: Japanese studio trailers often refuse to play on other sites
+      (res.iso_639_1 === 'en' ? 0 : 16)
     // no video named "trailer": a teaser or clip still beats nothing
     if (!youtube.length) return animeTrailer(mediaType, id)
     return (trailers.length ? trailers : youtube)

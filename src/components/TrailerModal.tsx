@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { MdClose, MdVideocamOff } from 'react-icons/md'
+import { MdClose, MdOpenInNew, MdVideocamOff } from 'react-icons/md'
 
 interface Props {
   src: string | null
@@ -76,8 +76,20 @@ export default function TrailerModal(props: Props) {
             <div className="grid h-full w-full place-items-center content-center gap-2 text-white/50">
               <MdVideocamOff size={40} />
               <p className="text-sm font-medium">
-                {tries ? "The trailer can't be played here" : 'No trailer available for this title yet'}
+                {tries ? "The trailer's owner only lets it play on YouTube" : 'No trailer available for this title yet'}
               </p>
+              {/* embedding blocked by the owner can't be worked around here, but YouTube itself plays it */}
+              {!!tries && (
+                <a
+                  href={urls[0].replace('/embed/', '/watch?v=').replace('?autoplay=0', '')}
+                  target="_blank"
+                  rel="noopener"
+                  className="mt-2 flex items-center gap-2 rounded-full bg-indigo-700 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"
+                >
+                  Watch on YouTube
+                  <MdOpenInNew size={16} />
+                </a>
+              )}
             </div>
           )}
           {show && !missing && (

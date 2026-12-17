@@ -365,7 +365,16 @@ export default function Room() {
                       </span>
                     )}
                   </button>
-                  <p className="flex-1 text-center text-sm font-semibold leading-snug lg:text-base">{f.title}</p>
+                  {/* one line keeps the row even; the whole title shows on hover */}
+                  <div className="group relative">
+                    <p className="truncate text-center text-sm font-semibold lg:text-base">{f.title}</p>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 w-max max-w-[16rem] -translate-x-1/2 rounded-lg bg-header px-2.5 py-1.5 text-center text-xs font-medium text-white opacity-0 shadow-xl shadow-black/50 ring-1 ring-white/15 transition group-hover:opacity-100"
+                    >
+                      {f.title}
+                    </span>
+                  </div>
                   {listsRoom && (
                     <p className={`line-clamp-1 text-center text-xs ${f.owners?.length ? 'text-indigo-300' : 'text-white/40'}`}>
                       {f.owners?.length ? `In ${f.owners.join(' & ')}'s list` : 'Suggested'}
