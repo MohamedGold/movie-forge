@@ -309,25 +309,36 @@ export const getCasts = async (
   return []
 }
 
-// AniList (free, no key, mirrors MyAnimeList) lists a trailer for most anime; empty for anything else
+// Anime: the trailers and PVs MyAnimeList shows, plus AniList's; empty for anything else
 const animeTrailer = async (mediaType: MediaType, id: number): Promise<Trailer[]> => {
   try {
     const { data: d } = await axiosClient.get<any>(`/${mediaType}/${id}`)
     const isAnime = d.original_language === 'ja' && d.genres?.some((g: { id: number }) => g.id === ANIMATION)
     if (!isAnime) return []
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: 'query($s:String,$f:[MediaFormat]){Media(search:$s,type:ANIME,format_in:$f){trailer{id site}}}',
-        variables: {
-          s: d.name ?? d.title,
-          f: mediaType === 'movie' ? ['MOVIE'] : ['TV', 'TV_SHORT', 'ONA'],
-        },
-      }),
-    })
-    const trailer = (await res.json())?.data?.Media?.trailer
-    return trailer?.site === 'youtube' ? [{ id: 0, key: trailer.id as string }] : []
+    const name = d.name ?? d.title
+    const year = String(d.first_air_date ?? d.release_date ?? '').slice(0, 4)
+    // MyAnimeList (via our server, which caches it) and AniList, side by side; either can be down
+    const [mal, anilist] = await Promise.all([
+      fetch(`/api/mal-trailers?q=${encodeURIComponent(name)}&type=${mediaType}&year=${year}`)
+        .then((r) => r.json())
+        .then((j) => (Array.isArray(j.keys) ? (j.keys as string[]) : []))
+        .catch(() => []),
+      fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: 'query($s:String,$f:[MediaFormat]){Media(search:$s,type:ANIME,format_in:$f){trailer{id site}}}',
+          variables: { s: name, f: mediaType === 'movie' ? ['MOVIE'] : ['TV', 'TV_SHORT', 'ONA'] },
+        }),
+      })
+        .then((r) => r.json())
+        .then((j) => {
+          const t = j?.data?.Media?.trailer
+          return t?.site === 'youtube' ? [t.id as string] : []
+        })
+        .catch(() => []),
+    ])
+    return Array.from(new Set([...mal, ...anilist])).map((key) => ({ id: 0, key }))
   } catch {
     return []
   }
