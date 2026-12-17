@@ -43,6 +43,22 @@ export default function Filters({
         ))}
       </div>
 
+      <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
+          <button className={pill(value.source !== 'lists')} onClick={() => onChange({ ...value, source: 'discover' })}>
+            Discover new
+          </button>
+          <button className={pill(value.source === 'lists')} onClick={() => onChange({ ...value, source: 'lists' })}>
+            From My List
+          </button>
+        </div>
+        <p className="text-center text-xs text-white/50">
+          {value.source === 'lists'
+            ? "Alone it spins your list; with friends it mixes everyone's lists. Needs Google sign-in."
+            : 'Well-rated titles from the whole catalog'}
+        </p>
+      </div>
+
       <div className="flex max-w-3xl flex-col items-center gap-3">
         <p className="text-sm text-white/60">Pick genres, or leave it on Any</p>
         <div className="flex flex-wrap justify-center gap-2">

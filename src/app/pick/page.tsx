@@ -1,5 +1,5 @@
 'use client'
-import { pickCandidates, PickFilters } from '@/api/tmdb-api'
+import { matchesFilters, pickCandidates, PickFilters } from '@/api/tmdb-api'
 import Container from '@/components/Container'
 import Loading from '@/components/Loading'
 import Filters from '@/components/pick/Filters'
@@ -7,12 +7,14 @@ import PickResult from '@/components/pick/PickResult'
 import { playerId, savedName, saveName } from '@/components/pick/player'
 import Reel from '@/components/pick/Reel'
 import { Film } from '@/interfaces'
-import { useSession } from 'next-auth/react'
+import { useMyList } from '@/myList'
+import { signIn, useSession } from 'next-auth/react'
+import { FcGoogle } from 'react-icons/fc'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { MdCasino, MdGroups, MdRefresh, MdTune } from 'react-icons/md'
 
-type Step = 'setup' | 'name' | 'loading' | 'spin' | 'result'
+type Step = 'setup' | 'name' | 'signin' | 'loading' | 'spin' | 'result'
 
 const BIG_BTN =
   'flex flex-1 flex-col items-center gap-1.5 rounded-2xl px-6 py-5 ring-1 transition active:scale-[0.98] disabled:opacity-50'
@@ -20,7 +22,15 @@ const BIG_BTN =
 export default function Pick() {
   const router = useRouter()
   const { data: session } = useSession()
-  const [filters, setFilters] = useState<PickFilters>({ mediaType: 'movie', genres: [], recent: false })
+  const { status: listStatus, list } = useMyList()
+  const [filters, setFilters] = useState<PickFilters>({ mediaType: 'movie', genres: [], recent: false, source: 'discover' })
+  const fromLists = filters.source === 'lists'
+  // back from Google sign-in: keep the My List choice
+  useEffect(() => {
+    if (location.search.includes('source=lists')) setFilters((f) => ({ ...f, source: 'lists' }))
+  }, [])
+  // My List needs an account: guests get the sign-in step first
+  const needsSignIn = fromLists && listStatus === 'guest'
   const [step, setStep] = useState<Step>('setup')
   const [reel, setReel] = useState<Film[]>([])
   const [error, setError] = useState('')
@@ -32,6 +42,25 @@ export default function Pick() {
 
   const spin = async () => {
     setError('')
+    if (needsSignIn) return setStep('signin')
+    if (fromLists && listStatus === 'loading') return setError('Still loading your list. Try again in a second.')
+    if (fromLists) {
+      const mine = list.filter((f) => matchesFilters(f, filters))
+      if (!mine.length) {
+        setError(
+          list.length
+            ? 'Nothing in your My List matches these filters. Try other genres, or switch to Discover new.'
+            : 'Your My List is empty. Tap the heart on titles you want to watch, or switch to Discover new.'
+        )
+        setStep('setup')
+        return
+      }
+      // the reel repeats short lists by itself
+      const shuffled = [...mine].sort(() => Math.random() - 0.5).slice(0, 14)
+      setReel(shuffled)
+      setStep('spin')
+      return
+    }
     setStep('loading')
     const films = await pickCandidates(filters, 14)
     if (!films.length) {
@@ -85,7 +114,7 @@ export default function Pick() {
               <span className="text-xs text-white/70">Spin and get one pick</span>
             </button>
             <button
-              onClick={() => setStep('name')}
+              onClick={() => setStep(needsSignIn ? 'signin' : 'name')}
               className={`${BIG_BTN} bg-white/[0.05] ring-white/15 hover:bg-white/[0.1]`}
             >
               <MdGroups size={30} />
@@ -126,6 +155,23 @@ export default function Pick() {
             </button>
           </div>
         </form>
+      )}
+
+      {step === 'signin' && (
+        <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
+          <p className="text-lg font-semibold">Sign in to use My List</p>
+          <p className="text-white/60">Your list is saved to your Google account, so we need it to know what&apos;s on it.</p>
+          <button
+            onClick={() => signIn('google', { callbackUrl: '/pick?source=lists' })}
+            className="mt-2 flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-semibold text-black hover:bg-white/85"
+          >
+            <FcGoogle size={20} />
+            Continue with Google
+          </button>
+          <button onClick={() => setStep('setup')} className="rounded-full px-5 py-2 text-sm font-medium text-white/70 hover:bg-white/[0.06]">
+            Back
+          </button>
+        </div>
       )}
 
       {step === 'loading' && (

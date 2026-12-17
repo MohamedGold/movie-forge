@@ -465,7 +465,23 @@ export const getPerson = async (id: number): Promise<Person | null> => {
   return null
 }
 
-export type PickFilters = { mediaType: MediaType; genres: number[]; recent: boolean }
+export type PickFilters = {
+  mediaType: MediaType
+  genres: number[]
+  recent: boolean
+  source?: 'discover' | 'lists' // lists: from My List (yours alone, or everyone's in a room)
+}
+
+const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
+
+// Does a saved title fit the filters? Used when picking from My List
+export const matchesFilters = (
+  f: Pick<Film, 'mediaType' | 'genreIds' | 'releaseDate'>,
+  filters: PickFilters
+) =>
+  f.mediaType === filters.mediaType &&
+  (!filters.genres.length || f.genreIds?.some((g) => filters.genres.includes(g))) &&
+  (!filters.recent || (!!f.releaseDate && Date.parse(f.releaseDate) >= Date.now() - TWO_YEARS))
 
 // Well-rated titles that match the filters, from a random results page, shuffled.
 // Used by Pick for Me: the solo reel in the browser and the friends room on the server.
@@ -478,7 +494,7 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
   if (f.genres.length) params.with_genres = f.genres.join('|') // any of the chosen genres
   if (f.mediaType === 'tv') params.without_genres = NOT_ACTING_GENRES.join(',')
   if (f.recent) {
-    const since = new Date(Date.now() - 2 * 365 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+    const since = new Date(Date.now() - TWO_YEARS).toISOString().slice(0, 10)
     params[f.mediaType === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte'] = since
   }
   const get = (page: number) =>

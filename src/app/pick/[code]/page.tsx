@@ -1,5 +1,5 @@
 'use client'
-import { getTrailers } from '@/api/tmdb-api'
+import { getTrailers, matchesFilters } from '@/api/tmdb-api'
 import Container from '@/components/Container'
 import Image from '@/components/Image'
 import Loading from '@/components/Loading'
@@ -10,7 +10,9 @@ import TrailerModal from '@/components/TrailerModal'
 import { useGlobalContext } from '@/app/RootLayout'
 import type { RoomFilm, RoomView } from '@/lib/rooms'
 import { tmdbImageSrc } from '@/utilts'
-import { useSession } from 'next-auth/react'
+import { useMyList } from '@/myList'
+import { signIn, useSession } from 'next-auth/react'
+import { FcGoogle } from 'react-icons/fc'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -26,7 +28,8 @@ const asFilm = (f: RoomFilm) => ({ ...f, seasons: [] })
 
 export default function Room() {
   const { code } = useParams<{ code: string }>()
-  const { data: session } = useSession()
+  const { data: session, status: authStatus } = useSession()
+  const { status: listStatus, list } = useMyList()
   const { genres } = useGlobalContext()
   const [room, setRoom] = useState<RoomView | null>(null)
   const [missing, setMissing] = useState(false)
@@ -155,11 +158,31 @@ export default function Room() {
     room.filters.mediaType === 'tv' ? 'TV shows' : 'Movies',
     genreNames.length ? genreNames.join(', ') : 'any genre',
     room.filters.recent ? 'new releases' : '',
+    room.filters.source === 'lists' ? "from everyone's My List" : '',
   ]
     .filter(Boolean)
     .join(' · ')
   const votedCount = room.players.filter((p) => p.voted).length
   const winner = room.candidates.find((c) => c.id === room.winnerId)
+  const listsRoom = room.filters.source === 'lists'
+  // nothing of mine fits this room: say so, I can still vote
+  const myListEmpty =
+    listsRoom && listStatus === 'ready' && !list.some((f) => matchesFilters(f, room.filters))
+  const noun = room.filters.mediaType === 'tv' ? 'shows' : 'movies'
+  // opens in a new tab so the room stays open
+  const addLink = (label: string) => (
+    <Link href="/" target="_blank" className="font-semibold underline">
+      {label} {noun}
+    </Link>
+  )
+  const emptyNote = myListEmpty && (
+    <p className="max-w-md rounded-xl bg-white/[0.05] px-4 py-3 text-center text-sm text-white/75 ring-1 ring-white/10">
+      {room.status === 'lobby'
+        ? `Your My List has no ${noun} that fit this room yet. Anything you add before the round starts still counts. `
+        : `None of your ${noun} are in this round, but you can still vote. `}
+      {room.status === 'lobby' && addLink('Add some')}
+    </p>
+  )
 
   const players = (
     <div className="flex flex-wrap justify-center gap-2">
@@ -173,6 +196,11 @@ export default function Room() {
           {p.isHost && <MdWorkspacePremium className="text-amber-400" size={16} title="Host" />}
           {p.name}
           {p.isMe && <span className="text-white/50">(you)</span>}
+          {p.titles !== undefined && (
+            <span className={p.titles ? 'text-indigo-300' : 'text-white/40'}>
+              · {p.titles} {p.titles === 1 ? noun.slice(0, -1) : noun}
+            </span>
+          )}
           {room.status === 'voting' && (p.voted ? <MdCheckCircle className="text-emerald-400" size={16} /> : <span className="size-2 animate-pulse rounded-full bg-white/40" />)}
         </span>
       ))}
@@ -189,7 +217,23 @@ export default function Room() {
         <p className="mt-2 text-sm text-white/60">{summary}</p>
       </div>
 
-      {!room.joined ? (
+      {!room.joined && listsRoom && authStatus !== 'authenticated' ? (
+        <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
+          <p className="font-semibold">{host} invited you to pick something to watch</p>
+          <p className="text-white/60">
+            This room picks from everyone&apos;s My List, so sign in with Google to bring yours.
+          </p>
+          <button
+            disabled={authStatus === 'loading'}
+            onClick={() => signIn('google')}
+            className="mt-2 flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-semibold text-black hover:bg-white/85 disabled:opacity-50"
+          >
+            <FcGoogle size={20} />
+            Sign in to join
+          </button>
+          {players}
+        </div>
+      ) : !room.joined ? (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -208,8 +252,14 @@ export default function Room() {
             placeholder="Your name"
             className="w-full rounded-full bg-white/[0.06] px-5 py-3 text-center outline-none ring-1 ring-white/15 placeholder:text-white/40 focus:ring-indigo-400/60"
           />
+          {myListEmpty && (
+            <p className="text-sm text-white/60">
+              Your My List has no {noun} that fit this room. You can join and vote on your friends&apos; picks, or{' '}
+              {addLink('add some')} first.
+            </p>
+          )}
           <button disabled={busy || !name.trim()} className={BTN}>
-            Join
+            {myListEmpty ? 'Join anyway' : 'Join'}
           </button>
           {players}
         </form>
@@ -226,6 +276,7 @@ export default function Room() {
             <p className="text-sm text-white/60">In the room ({room.players.length})</p>
             {players}
           </div>
+          {emptyNote}
           {room.isHost ? (
             <div className="flex flex-col items-center gap-2">
               {/* alone there's nothing to vote on: Just me is for that */}
@@ -265,6 +316,11 @@ export default function Room() {
                     )}
                   </button>
                   <p className="line-clamp-1 text-center text-sm font-semibold">{f.title}</p>
+                  {listsRoom && (
+                    <p className={`line-clamp-1 text-center text-xs ${f.owners?.length ? 'text-indigo-300' : 'text-white/40'}`}>
+                      {f.owners?.length ? `In ${f.owners.join(' & ')}'s list` : 'Suggested'}
+                    </p>
+                  )}
                   <div className="flex items-center justify-center gap-2 text-xs text-white/70">
                     {!!f.rating && (
                       <span className="flex items-center gap-0.5">
@@ -285,6 +341,7 @@ export default function Room() {
           <p className="text-sm text-white/60">
             {votedCount} of {room.players.length} voted
           </p>
+          {emptyNote}
           {players}
           {room.isHost && votedCount > 0 && votedCount < room.players.length && (
             <button disabled={busy} onClick={() => act('reveal')} className={GHOST}>

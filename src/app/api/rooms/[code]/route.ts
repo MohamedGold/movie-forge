@@ -1,15 +1,16 @@
+import { getServerSession } from 'next-auth'
 import { NextRequest, NextResponse } from 'next/server'
-import { pickCandidates } from '@/api/tmdb-api'
+import { authOptions } from '@/lib/auth'
 import {
-  CANDIDATES,
   MAX_PLAYERS,
+  chooseCandidates,
   cleanCode,
   cleanId,
   cleanName,
   rooms,
   tally,
-  toRoomFilm,
   view,
+  viewWithTitles,
 } from '@/lib/rooms'
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     const room = await (await rooms()).findOne({ _id: code })
     if (!room) return fail('Room not found', 404)
-    return NextResponse.json(view(room, cleanId(req.nextUrl.searchParams.get('me'))))
+    return NextResponse.json(await viewWithTitles(room, cleanId(req.nextUrl.searchParams.get('me'))))
   } catch (e) {
     console.error(e)
     return fail('Could not reach the database', 503)
@@ -50,11 +51,17 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       case 'join': {
         const name = cleanName(body?.name)
         if (!name) return fail('Name required', 400)
+        // a lists room needs everyone's account, so their My List can join the pool
+        const email = (await getServerSession(authOptions))?.user?.email?.toLowerCase()
+        if (room.filters.source === 'lists' && !email) return fail('Sign in first', 401)
         if (isPlayer) {
-          await col.updateOne({ _id: code, 'players.id': me }, { $set: { 'players.$.name': name } })
+          await col.updateOne(
+            { _id: code, 'players.id': me },
+            { $set: { 'players.$.name': name, ...(email && { 'players.$.email': email }) } }
+          )
         } else {
           if (room.players.length >= MAX_PLAYERS) return fail('This room is full', 409)
-          await col.updateOne({ _id: code }, { $push: { players: { id: me, name } } })
+          await col.updateOne({ _id: code }, { $push: { players: { id: me, name, ...(email && { email }) } } })
         }
         break
       }
@@ -63,14 +70,14 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       case 'again': {
         if (me !== room.hostId) return fail('Only the host can start', 403)
         if (room.players.length < 2) return fail('Wait for at least one friend to join', 409)
-        const films = await pickCandidates(room.filters, CANDIDATES)
+        const films = await chooseCandidates(room)
         if (films.length < 2) return fail('No titles match these filters', 422)
         await col.updateOne(
           { _id: code },
           {
             $set: {
               status: 'voting',
-              candidates: films.map(toRoomFilm),
+              candidates: films,
               votes: {},
               winnerId: null,
               tiedIds: [],
@@ -118,7 +125,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     }
 
     const updated = await col.findOne({ _id: code })
-    return NextResponse.json(view(updated!, me))
+    return NextResponse.json(await viewWithTitles(updated!, me))
   } catch (e) {
     console.error(e)
     return fail('Could not reach the database', 503)

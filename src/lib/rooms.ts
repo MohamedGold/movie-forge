@@ -1,10 +1,11 @@
 import { Film } from '@/interfaces'
-import { PickFilters } from '@/api/tmdb-api'
+import { matchesFilters, pickCandidates, PickFilters } from '@/api/tmdb-api'
 import { getDb } from './mongodb'
 
 // A Pick for Me room with friends. Lives in MongoDB; Atlas deletes it a day after it was made.
-export type RoomFilm = Omit<Film, 'seasons'>
-export type Player = { id: string; name: string }
+// owners: names of the players whose My List it came from (lists rooms only)
+export type RoomFilm = Omit<Film, 'seasons'> & { owners?: string[] }
+export type Player = { id: string; name: string; email?: string } // email stays on the server
 export type RoomDoc = {
   _id: string // the code in the link
   hostId: string
@@ -26,7 +27,8 @@ export type RoomView = {
   joined: boolean
   myVote: number | null
   filters: PickFilters
-  players: { name: string; voted: boolean; isHost: boolean; isMe: boolean }[]
+  // titles: how many of their My List titles fit the room (lists rooms, before the round starts)
+  players: { name: string; voted: boolean; isHost: boolean; isMe: boolean; titles?: number }[]
   status: RoomDoc['status']
   round: number
   candidates: RoomFilm[]
@@ -68,7 +70,7 @@ export const tally = (room: Pick<RoomDoc, 'candidates' | 'votes'>) => {
   return { winnerId, tiedIds: tiedIds.length > 1 ? tiedIds : [] }
 }
 
-export const view = (room: RoomDoc, me: string | null): RoomView => ({
+export const view = (room: RoomDoc, me: string | null, titles?: Record<string, number>): RoomView => ({
   code: room._id,
   isHost: me === room.hostId,
   joined: room.players.some((p) => p.id === me),
@@ -79,6 +81,7 @@ export const view = (room: RoomDoc, me: string | null): RoomView => ({
     voted: p.id in room.votes,
     isHost: p.id === room.hostId,
     isMe: p.id === me,
+    titles: titles?.[p.id],
   })),
   status: room.status,
   round: room.round,
@@ -93,3 +96,63 @@ export const view = (room: RoomDoc, me: string | null): RoomView => ({
   winnerId: room.status === 'done' ? room.winnerId : null,
   tiedIds: room.status === 'done' ? room.tiedIds : [],
 })
+
+const shuffle = <T,>(a: T[]) => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// Each player's My List titles that fit the room's filters
+const fittingLists = async (room: RoomDoc) => {
+  const withAccount = room.players.filter((p) => p.email)
+  const docs = await (await getDb())
+    .collection<{ _id: string; items: RoomFilm[] }>('lists')
+    .find({ _id: { $in: withAccount.map((p) => p.email!) } })
+    .toArray()
+  return withAccount.map(
+    (p) =>
+      [p, (docs.find((d) => d._id === p.email)?.items ?? []).filter((i) => matchesFilters(i, room.filters))] as const
+  )
+}
+
+// The room as this player sees it; in a lists lobby, with how many titles each player brings
+export const viewWithTitles = async (room: RoomDoc, me: string | null) =>
+  view(
+    room,
+    me,
+    room.filters.source === 'lists' && room.status === 'lobby'
+      ? Object.fromEntries((await fittingLists(room)).map(([p, items]) => [p.id, items.length]))
+      : undefined
+  )
+
+// The round's titles: from everyone's My List when the room asks for it, topped up from TMDB
+export const chooseCandidates = async (room: RoomDoc): Promise<RoomFilm[]> => {
+  if (room.filters.source !== 'lists') {
+    return (await pickCandidates(room.filters, CANDIDATES)).map(toRoomFilm)
+  }
+  const pool = new Map<string, RoomFilm & { owners: string[] }>()
+  for (const [player, items] of await fittingLists(room)) {
+    const owner = player.name
+    for (const item of items) {
+      const key = `${item.mediaType}-${item.id}`
+      const seen = pool.get(key)
+      if (seen) seen.owners.push(owner)
+      else pool.set(key, { ...item, description: '', coverPath: '', owners: [owner] })
+    }
+  }
+  // titles more of you saved come first, the rest in random order
+  const picked = shuffle([...pool.values()])
+    .sort((a, b) => b.owners.length - a.owners.length)
+    .slice(0, CANDIDATES)
+  if (picked.length < CANDIDATES) {
+    const extra = await pickCandidates(room.filters, CANDIDATES * 3)
+    for (const f of extra) {
+      if (picked.length >= CANDIDATES) break
+      if (!picked.some((p) => p.id === f.id)) picked.push({ ...toRoomFilm(f), owners: [] })
+    }
+  }
+  return picked
+}
