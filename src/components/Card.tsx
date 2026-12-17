@@ -48,7 +48,7 @@ export default function Card(props: Props) {
         props.className
       )}
     >
-      <div className="mobile:min-h-[200px] vs:min-h-[200px] sm:min-h-[200px] lg:min-h-[333.60px] h-[200px] relative rounded-lg overflow-hidden ring-1 ring-white/5 transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/60 group-hover:ring-white/15">
+      <div className={`${props.cardType === 'trailer' ? 'aspect-video' : 'mobile:min-h-[200px] vs:min-h-[200px] sm:min-h-[200px] lg:min-h-[333.60px] h-[200px]'} relative rounded-lg overflow-hidden ring-1 ring-white/5 transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/60 group-hover:ring-white/15`}>
         <div className="h-full w-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105">
           <Image alt="" src={props.imageSrc} fallbackSrc={props.fallbackSrc} />
         </div>
@@ -60,9 +60,11 @@ export default function Card(props: Props) {
           <div className={`absolute inset-0 grid place-items-center ${hasInfo ? 'pb-10' : ''} bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100`}>
             <span
               aria-hidden="true"
-              className="grid size-14 mobile:size-11 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/40 backdrop-blur-md shadow-lg transition-all duration-300 ease-out scale-75 opacity-0 group-hover:scale-100 group-hover:opacity-100 group-hover:delay-75 group-hover:bg-white group-hover:text-black group-hover:ring-white"
+              className="relative grid size-14 mobile:size-11 place-items-center rounded-full bg-indigo-600 text-white ring-1 ring-indigo-300/40 shadow-lg shadow-indigo-950/70 transition-all duration-300 ease-out scale-75 opacity-0 group-hover:scale-100 group-hover:opacity-100 group-hover:delay-75"
             >
-              <MdPlayArrow className="size-8 mobile:size-6 translate-x-px" />
+              {/* soft ring pulsing out while hovered */}
+              <span className="absolute inset-0 rounded-full bg-indigo-500/50 group-hover:animate-[playPulse_1.6s_ease-out_infinite] motion-reduce:!animate-none" />
+              <MdPlayArrow className="relative size-8 mobile:size-6 translate-x-px" />
             </span>
           </div>
         )}
@@ -91,7 +93,7 @@ export default function Card(props: Props) {
                   </span>
                 )}
                 {props.mediaType && (
-                  <span className="uppercase tracking-wide text-[10px] rounded border border-white/30 px-1">
+                  <span className="rounded bg-white/10 px-1.5 py-px text-[10px] uppercase tracking-wide ring-1 ring-white/15">
                     {props.mediaType}
                   </span>
                 )}

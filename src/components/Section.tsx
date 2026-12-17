@@ -14,6 +14,7 @@ export default function Section(props: Props) {
   if (props.hidden) return <></>
   return (
     <Container className={props.className}>
+      {(props.title || props.viewMoreButton) && (
       <div className="flex justify-start mb-2 lg:mb-2  items-center">
         {props.title ? (
           <h1
@@ -41,6 +42,7 @@ export default function Section(props: Props) {
           </button>
         )}
       </div>
+      )}
 
       {props.children}
     </Container>

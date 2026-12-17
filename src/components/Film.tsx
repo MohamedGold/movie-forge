@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { Cast, Film as FilmInterface, Trailer } from '@/interfaces'
 import Card from './Card'
 import Slider from '../components/slider/slider'
-import { MdStar, MdTrendingUp } from 'react-icons/md'
+import { MdPlayArrow, MdStar, MdTrendingUp } from 'react-icons/md'
 import { FaRegCalendarAlt } from 'react-icons/fa'
 import {
   getCasts,
@@ -148,9 +148,11 @@ export default function Film(props: Props) {
         src={trailerModelSrc}
       />
 
-      <div className="h-[300px] left-0 right-0 top-0 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-body via-transparent to-body overlay-film-cover"></div>
-        <Image src={tmdbImageSrc(film.coverPath, 'w1280')} alt="" />
+      <div className="h-[300px] left-0 right-0 top-0 relative [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
+        <Image src={tmdbImageSrc(film.coverPath, 'w1280')} alt="" className="rounded-none" />
+        {/* the mask fades it into the page; these darken it so the title reads on bright backdrops */}
+        <div className="absolute inset-0 bg-black/35"></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/25 to-transparent mobile:hidden"></div>
       </div>
       {/* poster and text  */}
       <Section className="-mt-[150px] flex items-center relative z-10 mobile:block">
@@ -160,7 +162,7 @@ export default function Film(props: Props) {
           className="w-[200px] max-w-[200px] min-w-[200px] min-h-[300px] h-[300px] mobile:mx-auto"
         />
         <div className="px-3 flex flex-col items-start gap-3">
-          <p className="text-2xl font-semibold tracking-wide line-clamp-1 mobile:mt-6 mobile:items-center mobile:mx-auto">
+          <p className="text-2xl lg:text-3xl font-bold tracking-wide line-clamp-1 mobile:line-clamp-2 mobile:text-center [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] mobile:mt-6 mobile:items-center mobile:mx-auto">
             {film.title}
           </p>
 
@@ -190,7 +192,17 @@ export default function Film(props: Props) {
           <p className="line-clamp-3 opacity-[0.9] mobile:text-center">
             {film.description}
           </p>
-          <div className="mobile:mx-auto">
+          <div className="flex flex-wrap items-center gap-2 mobile:mx-auto mobile:justify-center">
+            {trailers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => playTrailer(trailers[0].key)}
+                className="flex items-center gap-2 rounded-full bg-indigo-700/90 px-5 py-2 text-sm font-semibold backdrop-blur-sm shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-600"
+              >
+                <MdPlayArrow size={20} />
+                Play Trailer
+              </button>
+            )}
             <MyListButton film={film} variant="full" />
           </div>
         </div>
@@ -241,16 +253,14 @@ export default function Film(props: Props) {
             trailers.map((trailer, i) => (
               <div
                 key={i}
-                className={`flex items-center d-block  justify-center overflow-y-hidden ${
-                  trailers.length === 1 ? 'mx-auto   max-w-[500px]' : ''
-                }`}
+                className={trailers.length === 1 ? 'mx-auto max-w-[520px]' : ''}
               >
                 <Card
                   onClick={() => playTrailer(trailer.key)}
                   key={i}
                   imageSrc={youtubeThubnail(trailer.key)}
                   fallbackSrc={youtubeThubnailFallback(trailer.key)}
-                  className=" mb-6  rounded-lg overflow-hidden"
+                  className="mb-4"
                   cardType="trailer"
                   mediaType={film.mediaType}
                   releaseDate={film.releaseDate}
@@ -274,16 +284,8 @@ export default function Film(props: Props) {
         >
           {
             film.seasons.map((season, i) => (
-              <div
-                key={i}
-                className={`flex items-center d-block  overflow-y-hidden ${
-                  film.seasons.length === 1
-                    ? 'mx-auto lg:mb-5 max-w-[500px]'
-                    : ''
-                }`}
-              >
+              <div key={i}>
                 <Card
-                  className="lg:h-[300px]  mobile:h-[200px] vs:h-[200px] sm:h-[200px] mb-16"
                   onClick={() =>
                     router.push(`/tv/${film.id}/season/${season.seasonNumber}`)
                   }

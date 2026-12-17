@@ -1,6 +1,7 @@
 
 // catalog.tsx
 'use client'
+import { MdTune } from 'react-icons/md'
 import { Film, Genre } from '@/interfaces'
 import { MediaType } from '@/types'
 import { useEffect, useState, useRef } from 'react'
@@ -19,6 +20,9 @@ const useQuery = () => {
 interface Props {
   type: MediaType | 'search' | 'list'
 }
+
+
+const PAGE_BTN = 'h-9 min-w-9 rounded-full px-3.5 text-sm font-medium bg-white/[0.06] text-white/80 ring-1 ring-white/10 transition hover:bg-white/[0.12] hover:text-white disabled:pointer-events-none disabled:opacity-35'
 
 export default function Catalog(props: Props) {
   let title = ''
@@ -261,11 +265,12 @@ export default function Catalog(props: Props) {
       pages.push(
         <button
           key={i}
-          className={`px-3 py-1 border mx-1 ${
+          aria-current={currentPage === i ? 'page' : undefined}
+          className={
             currentPage === i
-              ? 'bg-white text-black font-bold border-white'
-              : 'bg-body text-white border-white/60 hover:border-transparent transition-all duration-200'
-          }`}
+              ? `${PAGE_BTN} !bg-indigo-600 !text-white !ring-indigo-400/40 shadow-lg shadow-indigo-950/50`
+              : PAGE_BTN
+          }
           onClick={() => handlePageChange(i)}
         >
           {i}
@@ -278,28 +283,23 @@ export default function Catalog(props: Props) {
 
   return (
     <div className="min-h-[calc(100vh_-_300px)]">
-      <div className="h-[120px] left-0 right-0 top-0 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-body via-transparent to-body overlay-film-cover"></div>
-        <div className="h-full w-full bg-primary"></div>
-      </div>
-
-      <Section
-        className="-mt-[90px] flex items-center relative z-10"
-        title={title}
-      ></Section>
+      <Section className="pt-8 mobile:pt-5">
+        <h1 className="text-center text-2xl font-semibold lg:text-3xl">{title}</h1>
+      </Section>
 
       {/* Filter and Clear All Filters Button */}
       {['movie', 'tv', 'list'].includes(props.type) && (
-        <div className="flex  justify-center my-4 space-x-2">
+        <div className="mt-2 flex justify-center gap-2">
           <button
-            className="px-4 py-2 mt-5 bg-primary border tracking-wide hover:bg-blue-900 border-white/50 text-white rounded-lg"
+            className="flex h-10 items-center gap-2 rounded-full bg-white/[0.06] px-5 text-sm font-medium ring-1 ring-white/10 transition hover:bg-white/[0.12]"
             onClick={() => setIsFilterOpen(true)}
           >
+            <MdTune size={18} className="opacity-70" />
             Filter{selectedGenres.length > 0 && ` (${selectedGenres.length})`}
           </button>
           <button
             hidden={selectedGenres.length === 0}
-            className="px-4 py-2 mt-5 bg-header border border-white/50 hover:bg-red-800 transition-all  text-white rounded-lg"
+            className="h-10 rounded-full px-5 text-sm font-medium text-white/60 ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-white"
             onClick={() => applyGenres([])}
           >
             Clear All Filters
@@ -327,10 +327,10 @@ export default function Catalog(props: Props) {
 
       {/* Filter Modal Popup */}
       {isFilterOpen && (
-        <div className="fixed  inset-0 bg-black bg-opacity-50 top-0 flex justify-center items-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div
             ref={modalRef}
-            className="bg-primary p-6 rounded-lg mt-10 shadow-lg w-[90%] max-w-lg"
+            className="mt-10 w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
           >
             <h2 className="text-lg font-bold mb-4">Select Genres</h2>
             <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 overflow-y-auto gap-4 mt-10 mb-4">
@@ -340,17 +340,17 @@ export default function Catalog(props: Props) {
                   onClick={() => handleGenreSelect(genre.id)}
                   className={`px-4 py-2 rounded-lg transition ${
                     temporarySelectedGenres.includes(String(genre.id))
-                      ? genreChipClass(genre.id)
-                      : 'bg-header ring-1 ring-white/20 hover:ring-white/50'
+                      ? 'bg-indigo-600/40 text-white ring-1 ring-indigo-400/60'
+                      : 'bg-white/[0.05] ring-1 ring-white/10 hover:bg-white/10'
                   }`}
                 >
                   {genre.name}
                 </button>
               ))}
             </div>
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end gap-2">
               <button
-                className="px-4 py-2 bg-gray-500  text-white rounded-lg"
+                className="mr-auto h-10 rounded-full px-4 text-sm font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white"
                 onClick={() => {
                   setTemporarySelectedGenres([])
                   sessionStorage.setItem(
@@ -362,13 +362,13 @@ export default function Catalog(props: Props) {
                 Reset
               </button>
               <button
-                className="px-4 py-2 bg-red-500 text-white rounded-lg"
+                className="h-10 rounded-full px-5 text-sm font-medium ring-1 ring-white/10 transition hover:bg-white/[0.08]"
                 onClick={() => setIsFilterOpen(false)}
               >
                 Cancel
               </button>
               <button
-                className="px-4 py-2 bg-green-700 text-white rounded-lg"
+                className="h-10 rounded-full bg-indigo-600 px-6 text-sm font-semibold shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-500"
                 onClick={() => applyGenres(temporarySelectedGenres)}
               >
                 Find
@@ -378,19 +378,19 @@ export default function Catalog(props: Props) {
         </div>
       )}
 
-      <div className="flex justify-center flex-wrap mb-3 mobile:gap-y-2 mt-7 space-x-2">
+      <div className="mb-3 mt-6 flex flex-wrap justify-center gap-2 px-3">
         <button
           hidden={currentPage === 1}
           disabled={currentPage === 1}
           onClick={() => handlePageChange(1)}
-          className="px-4 py-2 border hover:border-transparent transition-all duration-200 rounded disabled:opacity-50"
+          className={PAGE_BTN}
         >
           First
         </button>
         <button
           disabled={currentPage === 1}
           onClick={() => handlePageChange(currentPage - 1)}
-          className="px-4 py-2 border rounded disabled:opacity-50 hover:border-transparent transition-all duration-200"
+          className={PAGE_BTN}
         >
           Prev
         </button>
@@ -398,7 +398,7 @@ export default function Catalog(props: Props) {
         <button
           disabled={currentPage === totalPages}
           onClick={() => handlePageChange(currentPage + 1)}
-          className="px-4 py-2 border rounded disabled:opacity-50 hover:border-transparent transition-all duration-200"
+          className={PAGE_BTN}
         >
           Next
         </button>
@@ -406,7 +406,7 @@ export default function Catalog(props: Props) {
 
       <div className="min-h-[calc(100vh_-_200px)]">
         <Section>
-          <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5">
+          <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 wide:grid-cols-7 ultra:grid-cols-8">
             {films.length > 0
               ? films.map((film, i) => (
                   <div key={i}>
@@ -428,19 +428,19 @@ export default function Catalog(props: Props) {
               : <div className='min-h-[calc(100vh_-_300px)]'></div>}
           </div>
         </Section>
-        <div className="flex justify-center flex-wrap mobile:gap-y-2 mt-10 space-x-2">
+        <div className="mt-10 flex flex-wrap justify-center gap-2 px-3">
           <button
             hidden={currentPage === 1}
             disabled={currentPage === 1}
             onClick={() => handlePageChange(1)}
-            className="px-4 py-2 border hover:border-transparent transition-all duration-200 rounded disabled:opacity-50"
+            className={PAGE_BTN}
           >
             First
           </button>
           <button
             disabled={currentPage === 1}
             onClick={() => handlePageChange(currentPage - 1)}
-            className="px-4 py-2 border rounded disabled:opacity-50 hover:border-transparent transition-all duration-200"
+            className={PAGE_BTN}
           >
             Prev
           </button>
@@ -448,7 +448,7 @@ export default function Catalog(props: Props) {
           <button
             disabled={currentPage === totalPages}
             onClick={() => handlePageChange(currentPage + 1)}
-            className="px-4 py-2 border rounded disabled:opacity-50 hover:border-transparent transition-all duration-200"
+            className={PAGE_BTN}
           >
             Next
           </button>

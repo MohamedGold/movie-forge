@@ -32,13 +32,13 @@ export default function Season() {
   return (
     <div className='min-h-[100vh]'>
       {/* background */}
-      <div className="h-[150px]  left-0 right-0 top-0 relative ">
-        <div className="absolute inset-0 bg-gradient-to-b from-body via-transparent to-body overlay-film-cover"></div>
+      <div className="h-[150px] left-0 right-0 top-0 relative [mask-image:linear-gradient(to_bottom,black_40%,transparent)]">
         <Image
-          className="rounded-0 rounded-none "
+          className="rounded-none"
           src={tmdbImageSrc(season.posterPath, 'w780')}
           alt=""
         ></Image>
+        <div className="absolute inset-0 bg-black/40"></div>
       </div>
       {/* poster and text */}
       <Section className="-mt-[75px] flex items-center relative z-10 mobile:block ">
@@ -60,31 +60,37 @@ export default function Season() {
         </div>
       </Section>
       {/* episodes */}
-      <Section className='mobile:text-center' title="Episodes">
-        {season.episodes?.map((episode, i) => (
-          <div
-            className="my-6 flex items-stretch gap-4 rounded-md overflow-hidden cursor-pointer hover:bg-primary transition-all duration-200 px-3 py-1.5 mobile:block vs:block  "
-            key={i}
-          >
-            <Image
-              alt=""
-              src={tmdbImageSrc(episode.stillPath, 'original')}
-              className="min-w-[300px] w-[270px] mobile:mx-auto  h-[350px]"
-            ></Image>
-            <div className=" overflow-hidden flex flex-col gap-3  w-full mobile:py-3 ">
-              <p className="text-lg truncate mobile:text-center mobile:mt-3">
-                {episode.episodeNumber}. {episode.title}
-              </p>
-              <p className="opacity-[0.9] line-clamp-5 mobile:text-center ">
-                {episode.overview}
-              </p>
-              <div className=" mt-auto pt-3  text-right ">
-                {' '}
-                {formateDate(episode.airDate)}
+      <Section title="Episodes">
+        <div className="flex flex-col gap-4">
+          {season.episodes?.map((episode, i) => (
+            <div
+              key={i}
+              className="flex gap-5 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06] transition hover:bg-white/[0.06] hover:ring-white/10 mobile:flex-col vs:flex-col"
+            >
+              <Image
+                alt=""
+                src={tmdbImageSrc(episode.stillPath, 'w780')}
+                className="aspect-video h-auto self-start w-[320px] shrink-0 rounded-xl lg:w-[360px] mobile:w-full vs:w-full"
+              ></Image>
+              <div className="flex min-w-0 flex-1 flex-col gap-2 py-1">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-500/20 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30">
+                    {episode.episodeNumber}
+                  </span>
+                  <p className="pt-1 text-lg font-semibold leading-snug">{episode.title}</p>
+                </div>
+                {episode.overview && (
+                  <p className="line-clamp-4 text-sm leading-relaxed text-white/70">{episode.overview}</p>
+                )}
+                {episode.airDate && (
+                  <p className="mt-auto pt-2 text-xs font-medium text-white/45">
+                    Aired {formateDate(episode.airDate)}
+                  </p>
+                )}
               </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </Section>
     </div>
   )

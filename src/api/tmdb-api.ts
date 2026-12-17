@@ -305,23 +305,24 @@ export const getTrailers = async (
       }>
     >(`/${mediaType}/${id}/videos`)
 
-    return (
-      data.results
-        .filter(
-          (res) =>
-            res.site.toLowerCase() === 'youtube' &&
-            (res.name.toLowerCase().includes('official trailer') ||
-              res.name.toLowerCase().includes('trailer') ||
-              res.name.toLowerCase().includes('season 1 trailer'))
-        )
-
-        .map((res) => ({
-          id: res.id,
-          key: res.key,
-        })) ?? []
-    )
+    const youtube = data.results.filter((res) => res.site.toLowerCase() === 'youtube')
+    const trailers = youtube.filter((res) => res.name.toLowerCase().includes('trailer'))
+    // official trailers first, then teasers, then shorts/clips; newest first within each
+    const rank = (res: any) =>
+      (res.type === 'Trailer' ? 0 : res.type === 'Teaser' ? 4 : 8) +
+      (res.official ? 0 : 2) +
+      (/official trailer/i.test(res.name) ? 0 : 1)
+    // no video named "trailer": a teaser or clip still beats nothing
+    return (trailers.length ? trailers : youtube)
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          String(b.published_at ?? '').localeCompare(String(a.published_at ?? ''))
+      )
+      .map((res) => ({ id: res.id, key: res.key }))
   } catch (error) {
     console.error(error)
+    return []
   }
 
   return []

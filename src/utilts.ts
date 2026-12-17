@@ -80,36 +80,36 @@ export const formateDate = (val: string) => {
 
 // Each genre gets its own tint so a row of chips reads at a glance; full class strings so Tailwind keeps them
 const GENRE_TINTS: Record<number, string> = {
-  28: 'bg-red-600/80 text-white ring-red-300/50', // Action
-  10759: 'bg-red-600/80 text-white ring-red-300/50', // Action & Adventure
-  12: 'bg-orange-600/80 text-white ring-orange-300/50', // Adventure
-  16: 'bg-pink-600/80 text-white ring-pink-300/50', // Animation
-  35: 'bg-amber-600/80 text-white ring-amber-300/50', // Comedy
-  80: 'bg-zinc-600/80 text-white ring-zinc-300/50', // Crime
-  99: 'bg-teal-600/80 text-white ring-teal-300/50', // Documentary
-  18: 'bg-violet-600/80 text-white ring-violet-300/50', // Drama
-  10751: 'bg-lime-600/80 text-white ring-lime-300/50', // Family
-  10762: 'bg-lime-600/80 text-white ring-lime-300/50', // Kids
-  14: 'bg-fuchsia-600/80 text-white ring-fuchsia-300/50', // Fantasy
-  10765: 'bg-sky-600/80 text-white ring-sky-300/50', // Sci-Fi & Fantasy
-  878: 'bg-sky-600/80 text-white ring-sky-300/50', // Science Fiction
-  36: 'bg-yellow-600/80 text-white ring-yellow-300/50', // History
-  27: 'bg-rose-600/80 text-white ring-rose-300/50', // Horror
-  10402: 'bg-cyan-600/80 text-white ring-cyan-300/50', // Music
-  9648: 'bg-indigo-600/80 text-white ring-indigo-300/50', // Mystery
-  10749: 'bg-rose-600/80 text-white ring-rose-300/50', // Romance
-  10766: 'bg-rose-600/80 text-white ring-rose-300/50', // Soap
-  53: 'bg-orange-600/80 text-white ring-orange-300/50', // Thriller
-  10752: 'bg-emerald-600/80 text-white ring-emerald-300/50', // War
-  10768: 'bg-emerald-600/80 text-white ring-emerald-300/50', // War & Politics
-  37: 'bg-amber-600/80 text-white ring-amber-300/50', // Western
-  10763: 'bg-slate-600/80 text-white ring-slate-300/50', // News
-  10764: 'bg-teal-600/80 text-white ring-teal-300/50', // Reality
-  10767: 'bg-cyan-600/80 text-white ring-cyan-300/50', // Talk
-  10770: 'bg-slate-600/80 text-white ring-slate-300/50', // TV Movie
+  28: 'before:bg-red-400', // Action
+  10759: 'before:bg-red-400', // Action & Adventure
+  12: 'before:bg-orange-400', // Adventure
+  16: 'before:bg-pink-400', // Animation
+  35: 'before:bg-amber-400', // Comedy
+  80: 'before:bg-zinc-400', // Crime
+  99: 'before:bg-teal-400', // Documentary
+  18: 'before:bg-violet-400', // Drama
+  10751: 'before:bg-lime-400', // Family
+  10762: 'before:bg-lime-400', // Kids
+  14: 'before:bg-fuchsia-400', // Fantasy
+  10765: 'before:bg-sky-400', // Sci-Fi & Fantasy
+  878: 'before:bg-sky-400', // Science Fiction
+  36: 'before:bg-yellow-400', // History
+  27: 'before:bg-rose-400', // Horror
+  10402: 'before:bg-cyan-400', // Music
+  9648: 'before:bg-indigo-400', // Mystery
+  10749: 'before:bg-rose-400', // Romance
+  10766: 'before:bg-rose-400', // Soap
+  53: 'before:bg-orange-400', // Thriller
+  10752: 'before:bg-emerald-400', // War
+  10768: 'before:bg-emerald-400', // War & Politics
+  37: 'before:bg-amber-400', // Western
+  10763: 'before:bg-slate-400', // News
+  10764: 'before:bg-teal-400', // Reality
+  10767: 'before:bg-cyan-400', // Talk
+  10770: 'before:bg-slate-400', // TV Movie
 }
 
 export const genreChipClass = (id: number) =>
-  `rounded-full px-2 py-0.5 font-semibold ring-1 backdrop-blur-sm ${
-    GENRE_TINTS[id] ?? 'bg-white/15 text-white ring-white/30'
+  `inline-flex items-center gap-1.5 rounded-md bg-black/45 px-2 py-0.5 font-medium text-white/90 ring-1 ring-white/10 backdrop-blur-md before:size-1.5 before:shrink-0 before:rounded-full before:content-[''] ${
+    GENRE_TINTS[id] ?? 'before:bg-white/60'
   }`

@@ -16,7 +16,6 @@ import {
 } from '@/api/tmdb-api'
 import { isFilm, mergeFilms, tmdbImageSrc } from '@/utilts'
 import TrailerModal from '@/components/TrailerModal'
-import { MdPlayCircleOutline } from 'react-icons/md'
 import { useGlobalContext } from './RootLayout'
 
 export default function Home() {
@@ -35,8 +34,9 @@ export default function Home() {
 
   const playTrailer = async (film: Film) => {
     const trailers = await getTrailers(film.mediaType, film.id)
+    // 'none' makes the modal say there is no trailer instead of failing silently
     setTrailerModelSrc(
-      `https://www.youtube.com/embed/${trailers[0].key}?autoplay=0`
+      trailers[0] ? `https://www.youtube.com/embed/${trailers[0].key}?autoplay=0` : 'none'
     )
     setAutoplay(false) // Disable autoplay when trailer is played
   }
@@ -168,7 +168,7 @@ export default function Home() {
       ></TrailerModal>
 
       {/* trendings */}
-      <Section className="py-0 " hidden={trendings.length === 0}>
+      <Section className="!pt-0 pb-0" hidden={trendings.length === 0}>
         <Slider
           key={autoplay ? 'slider-autoplay-true' : 'slider-autoplay-false'} // Force re-render when autoplay changes
           sliderKey="trendings-slider"
@@ -184,19 +184,9 @@ export default function Home() {
                   film={film}
                   genresIds={film.genreIds}
                   onClick={() => goToDetailPage(film)}
+                  onPlayTrailer={() => playTrailer(film)}
                 />
 
-                {/* Play Trailer Button (completely independent) */}
-                <button
-                  className="absolute bottom-12 left-10 ml-5 hover:bg-header px-3 py-1.5 flex items-center gap-3 bg-primary rounded-md z-20"
-                  onClick={(e) => {
-                    e.stopPropagation() // منع التفاعل مع الـ slider
-                    playTrailer(film)
-                  }}
-                >
-                  <MdPlayCircleOutline size={18} />
-                  <span>Play Trailer</span>
-                </button>
               </div>
             ))
           }

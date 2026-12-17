@@ -89,3 +89,11 @@
     opacity: 1;
   }
 }
+
+/* phones swipe the hero, so its arrows only cover the text */
+@media (max-width: 640px) {
+  .slick-hero .swiper-button-prev,
+  .slick-hero .swiper-button-next {
+    display: none;
+  }
+}

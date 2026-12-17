@@ -34,7 +34,7 @@ export default function Slider(props: Props) {
 
   let options: SwiperOptions = { slidesPerView: 1, loop: slides.length > 2 }
 
-  if (props.isMoviesCard) {
+  if (props.isMoviesCard || props.isSeasonsCard) {
     options = {
       slidesPerView: 2,
       slidesPerGroup: 2,
@@ -44,17 +44,27 @@ export default function Slider(props: Props) {
         481: { slidesPerView: 3, slidesPerGroup: 3 },
         768: { slidesPerView: 4, slidesPerGroup: 4 },
         1024: { slidesPerView: 5, slidesPerGroup: 5 },
+        1536: { slidesPerView: 6, slidesPerGroup: 6 },
+        1800: { slidesPerView: 7, slidesPerGroup: 7 },
+        2400: { slidesPerView: 8, slidesPerGroup: 8 },
       },
     }
   }
 
-  // Trailers and seasons: two per view, or a single centered one with no arrows
-  if (props.isTrailerCard || props.isSeasonsCard) {
+  // Trailers: 16:9 cards, more per row as the screen widens; a lone one sits centered with no arrows
+  if (props.isTrailerCard) {
     const many = slides.length > 1
     options = {
-      slidesPerView: many ? 2 : 1,
-      slidesPerGroup: many ? 2 : 1,
+      slidesPerView: 1,
+      slidesPerGroup: 1,
       allowTouchMove: many,
+      breakpoints: many
+        ? {
+            641: { slidesPerView: 2, slidesPerGroup: 2 },
+            1024: { slidesPerView: 3, slidesPerGroup: 3 },
+            1800: { slidesPerView: 4, slidesPerGroup: 4 },
+          }
+        : undefined,
     }
   }
 

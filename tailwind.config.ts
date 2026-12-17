@@ -26,6 +26,9 @@ const config: Config = {
           min: '501px',
           max: '640px',
         },
+        // big monitors: more posters per row instead of empty sides
+        wide: '1800px',
+        ultra: '2400px',
       },
       transitionProperty: {
         margin: 'margin',

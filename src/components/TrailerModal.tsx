@@ -1,18 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
-import Container from './Container'
-import { IoIosClose } from 'react-icons/io'
+import { MdClose, MdVideocamOff } from 'react-icons/md'
 
 interface Props {
   src: string | null
   onHide: () => void
 }
 
-
-
 export default function TrailerModal(props: Props) {
   const [show, setShow] = useState(false)
-
 
   const hide = () => {
     setShow(false)
@@ -23,97 +19,56 @@ export default function TrailerModal(props: Props) {
     if (props.src) setShow(true)
   }, [props.src])
 
-    useEffect(() => {
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
-          hide()
-        }
-      }
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hide()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
-      window.addEventListener('keydown', handleKeyDown)
-
-      return () => {
-        window.removeEventListener('keydown', handleKeyDown)
-      }
-    }, [
-    ])
+  // the src already carries a query string (?autoplay=0)
+  const missing = props.src === 'none'
+  const src = props.src && !missing ? `${props.src}${props.src.includes('?') ? '&' : '?'}vq=hd720` : ''
 
   return (
     <div
       onClick={() => hide()}
-      className={`
-      ${show ? `opacity-[1] ` : 'opacity-0 pointer-events-none'}
-        ease-in-out
-      duration-300
-      fixed
-      top-0
-      bottom-0
-      left-0 
-      right-0
-      after:fixed
-      after:content-['']
-      after:top-0
-      after:left-0
-      after:right-0
-      after:bottom-0
-      after:bg-black
-      after:opacity-[0.9]
-      z-[1100]
-
-      `}
+      className={`fixed inset-0 z-[1100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md transition-opacity duration-300 ${
+        show ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
     >
-      <Container
-        className={`
-      relative 
-      z-10 
-      transition-[margin,opacity]
-      ease-in-out
-      duration-300
-      ${
-        show
-          ? `
-        opacity-
-        mt-0
-        
-        `
-          : `-mt-[200px] opacity-0`
-      }
-
-      `}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`relative w-full max-w-5xl transition-transform duration-300 ease-out ${
+          show ? 'scale-100' : 'scale-95'
+        }`}
       >
-        <div
-          className="bg-header rounded-lg "
-          onClick={(e) => {
-            e.stopPropagation()
-          }}
+        <button
+          onClick={() => hide()}
+          aria-label="Close trailer"
+          className="absolute -top-12 right-0 grid size-10 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20"
         >
-          <div className="p-3 text-right">
-            <button onClick={() => hide()}>
-              <IoIosClose
-                className="bg-primary text-white rounded-sm"
-                size={28}
-              ></IoIosClose>
-            </button>
-          </div>
-          {show ? (
+          <MdClose size={22} />
+        </button>
+        <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl shadow-indigo-950/40 ring-1 ring-white/10">
+          {show && missing && (
+            <div className="grid h-full w-full place-items-center content-center gap-2 text-white/50">
+              <MdVideocamOff size={40} />
+              <p className="text-sm font-medium">No trailer available for this title yet</p>
+            </div>
+          )}
+          {show && !missing && (
             <iframe
-              src={`${props.src}?vq=hd720` as string}
-              className="w-full h-[500px]"
+              src={src}
+              title="Trailer"
+              className="h-full w-full"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
             ></iframe>
-          ) : (
-            ''
           )}
         </div>
-      </Container>
+      </div>
     </div>
   )
 }
-
-
-
-
-
-
-
-

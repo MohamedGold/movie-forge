@@ -7,21 +7,32 @@ import { IoIosSearch } from 'react-icons/io'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import SearchResults from './SearchResults'
 import { useMyList } from '@/myList'
-import { MdFavorite } from 'react-icons/md'
-import { signIn, signOut, useSession } from 'next-auth/react'
-import { FcGoogle } from 'react-icons/fc'
+import { MdClose, MdFavorite, MdKeyboardArrowDown } from 'react-icons/md'
+import AccountMenu from './AccountMenu'
 
 const MENU_CLASS = `
-py-2
-px-3
-hover:bg-primary
-rounded-md
-mobile:px-6
+flex items-center gap-1
+py-1.5
+px-3.5
+rounded-full
+text-[15px]
+font-medium
+text-white/65
+transition
+hover:text-white
+hover:bg-white/[0.06]
+mobile:px-4
 `
 
 const MENU_CLASS_ACTIVE = `
-bg-primary
+text-white
+bg-indigo-500/20
+ring-1
+ring-indigo-400/30
+hover:bg-indigo-500/25
 `
+
+const DROP_ITEM = 'block rounded-lg px-3 py-2 text-sm text-white/75 transition hover:bg-white/10 hover:text-white'
 
 export default function Header() {
   const pathname = usePathname()
@@ -32,12 +43,12 @@ export default function Header() {
   const [keyword, setKeyword] = useState('')
 
   const [isSearchFocus, setSearchFocus] = useState(false)
+  const [isMobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [isMoviesHovered, setIsMoviesHovered] = useState(false)
   const [isTVHovered, setIsTVHovered] = useState(false)
 
   const searchRef = useRef<HTMLInputElement>(null)
   const { list: myList } = useMyList()
-  const { data: session, status: authStatus } = useSession()
 
   const goToSearchPage = () => {
     if (keyword) {
@@ -56,8 +67,13 @@ export default function Header() {
     }
   }, [params])
 
+  useEffect(() => {
+    if (isMobileSearchOpen) searchRef.current?.focus()
+  }, [isMobileSearchOpen])
+
   const onWindowClick = useCallback(() => {
     setSearchFocus(false)
+    setMobileSearchOpen(false)
     initKeyword()
   }, [initKeyword])
 
@@ -74,6 +90,7 @@ const getMenuClass = (path: string) => {
   useEffect(() => {
     pathnameRef.current = pathname
     defaultKeyword.current = params.get('q') || ''
+    setMobileSearchOpen(false)
 
     initKeyword()
   }, [pathname, initKeyword])
@@ -86,73 +103,79 @@ const getMenuClass = (path: string) => {
   }, [onWindowClick])
 
   return (
-    <div className="bg-header sticky top-0 left-0 right-0 z-[99]">
-      <Container className="flex items-center mobile:flex-wrap mobile:justify-evenly justify-between gap-3">
+    <div className="sticky top-0 left-0 right-0 z-[99] border-b border-white/[0.06] bg-header/80 backdrop-blur-xl mobile:bg-header mobile:backdrop-blur-none vs:bg-header vs:backdrop-blur-none">
+      <Container className="relative flex items-center justify-between gap-3 mobile:gap-2">
         {/* brand & menu */}
         <div className="flex items-center gap-6">
           {/* brand */}
-          <h1 className="text-2xl mobile:me-3 mobile:text-xl font-semibold">
-            <Link href={'/'}>MovieForge</Link>
+          <h1 className="shrink-0 text-2xl mobile:text-lg font-bold tracking-tight">
+            <Link href={'/'}>Movie<span className="text-indigo-500">Forge</span></Link>
           </h1>
           {/* menu */}
-          <div className="flex items-center gap-3 pt-1.5  mobile:fixed mobile:bottom-0 mobile:left-0 mobile:right-0 mobile:justify-center mobile:py-3 mobile:bg-header mobile:gap-6 vs:fixed vs:bottom-0 vs:left-0 vs:right-0 vs:justify-center vs:py-3 vs:bg-header vs:gap-10  relative">
+          <div className="relative flex items-center gap-1 mobile:fixed mobile:bottom-0 mobile:left-0 mobile:right-0 mobile:justify-center mobile:gap-4 mobile:border-t mobile:border-white/[0.06] mobile:bg-header/90 mobile:py-2.5 mobile:backdrop-blur-xl vs:fixed vs:bottom-0 vs:left-0 vs:right-0 vs:justify-center vs:gap-8 vs:border-t vs:border-white/[0.06] vs:bg-header/90 vs:py-2.5 vs:backdrop-blur-xl">
             <div
-              className="relative  text-lg"
+              className="relative"
               onMouseEnter={() => setIsMoviesHovered(true)}
               onMouseLeave={() => setIsMoviesHovered(false)}
             >
               <button className={getMenuClass('/movies')} >
                 Movies
+                <MdKeyboardArrowDown size={16} className={`opacity-60 transition ${isMoviesHovered ? 'rotate-180' : ''}`} />
               </button>
               {/* Dropdown for Movies */}
               {isMoviesHovered && (
-                <div className="absolute top-full w-[150px] left-0 bg-header border border-white/60 rounded shadow-md  mobile:bottom-full mobile:top-auto vs:bottom-full vs:top-auto mobile:w-40 z-10">
+                <div className="absolute left-0 top-full z-10 pt-2 mobile:bottom-full mobile:top-auto mobile:pb-2 mobile:pt-0 vs:bottom-full vs:top-auto vs:pb-2 vs:pt-0">
+                <div className="w-44 animate-[menuIn_.15s_ease-out] rounded-xl bg-header/95 p-1.5 shadow-2xl shadow-black/50 ring-1 ring-white/10 backdrop-blur-md">
                   <Link
                     href={'/movies'}
-                    className="block px-4 py-2 hover:bg-primary"
+                    className={DROP_ITEM}
                   >
                     Popular
                   </Link>
                   <Link
                     href={'/list/top-rated-movies'}
-                    className="block px-4 py-2 hover:bg-primary"
+                    className={DROP_ITEM}
                   >
                     Top Rated
                   </Link>
+                </div>
                 </div>
               )}
             </div>
 
             <div
-              className="relative text-lg"
+              className="relative"
               onMouseEnter={() => setIsTVHovered(true)}
               onMouseLeave={() => setIsTVHovered(false)}
             >
               <button className={getMenuClass('/tv')} >
                 TV
+                <MdKeyboardArrowDown size={16} className={`opacity-60 transition ${isTVHovered ? 'rotate-180' : ''}`} />
               </button>
               {/* Dropdown for TV */}
               {isTVHovered && (
-                <div className="absolute top-full left-0 w-[150px] bg-header border border-white/60 rounded shadow-md  mobile:bottom-full mobile:top-auto vs:bottom-full vs:top-auto mobile:w-40 z-10">
+                <div className="absolute left-0 top-full z-10 pt-2 mobile:bottom-full mobile:top-auto mobile:pb-2 mobile:pt-0 vs:bottom-full vs:top-auto vs:pb-2 vs:pt-0">
+                <div className="w-44 animate-[menuIn_.15s_ease-out] rounded-xl bg-header/95 p-1.5 shadow-2xl shadow-black/50 ring-1 ring-white/10 backdrop-blur-md">
                   <Link
                     href={'/tv'}
-                    className="block px-4 py-2 hover:bg-primary"
+                    className={DROP_ITEM}
                   >
                     Popular
                   </Link>
                   <Link
                     href={'/list/top-rated-tv'}
-                    className="block px-4 py-2 hover:bg-primary"
+                    className={DROP_ITEM}
                   >
                     Top Rated
                   </Link>
+                </div>
                 </div>
               )}
             </div>
 
             <Link
               href="/my-list"
-              className={`${getMenuClass('/my-list')} flex items-center gap-2 whitespace-nowrap text-lg`}
+              className={`${getMenuClass('/my-list')} gap-2 whitespace-nowrap`}
             >
               <span className="relative">
                 <MdFavorite className={myList.length ? 'text-rose-400' : 'opacity-60'} size={18} />
@@ -167,8 +190,30 @@ const getMenuClass = (path: string) => {
           </div>
         </div>
 
-        {/* search */}
-        <div className="border-b-[1.5px] mobile:w-[200px] border-white flex items-center p-1 flex-[0.5] focus-within:border-primary relative">
+        {/* search: a pill on wider screens; on phones an icon that opens it across the header */}
+        <button
+          type="button"
+          aria-label="Open search"
+          onClick={(e) => {
+            e.stopPropagation()
+            setMobileSearchOpen(true)
+            setSearchFocus(true)
+          }}
+          className="ml-auto hidden size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] ring-1 ring-white/10 transition hover:bg-white/15 mobile:grid"
+        >
+          <IoIosSearch size={18} />
+        </button>
+
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`flex min-w-0 flex-[0.5] items-center gap-3 ${
+            isMobileSearchOpen
+              ? 'mobile:absolute mobile:inset-0 mobile:z-30 mobile:bg-header mobile:px-3'
+              : 'mobile:hidden'
+          }`}
+        >
+        <div className="relative flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-white/[0.07] px-4 ring-1 ring-white/10 transition focus-within:bg-white/[0.12] focus-within:ring-white/30">
+          <IoIosSearch size={18} className="shrink-0 opacity-60" />
           <input
             ref={searchRef}
             onClick={(e) => {
@@ -176,17 +221,34 @@ const getMenuClass = (path: string) => {
               setSearchFocus(true)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                goToSearchPage()
+              if (e.key === 'Enter') goToSearchPage()
+              if (e.key === 'Escape') {
+                setSearchFocus(false)
+                setMobileSearchOpen(false)
+                searchRef.current?.blur()
               }
             }}
             onInput={(e) => setKeyword(e.currentTarget.value)}
             value={keyword}
-            type="text"
-            className="bg-transparent outline-0 flex-1"
-            placeholder="search..."
+            type="search"
+            aria-label="Search movies, TV shows and people"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/40 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            placeholder="Search movies, TV, people..."
           />
-          <IoIosSearch className="mobile:size-[15px]" size={18} />
+          {keyword && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={(e) => {
+                e.stopPropagation()
+                setKeyword('')
+                searchRef.current?.focus()
+              }}
+              className="grid size-6 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+            >
+              <MdClose size={16} />
+            </button>
+          )}
           {/* tmp results */}
           {isSearchFocus && keyword ? (
             <SearchResults
@@ -197,37 +259,22 @@ const getMenuClass = (path: string) => {
             ''
           )}
         </div>
-
-        {/* account */}
-        {authStatus === 'authenticated' ? (
-          <div className="flex items-center gap-2">
-            {session.user?.image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={session.user.image}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="size-8 rounded-full ring-1 ring-white/30"
-              />
-            )}
+          {isMobileSearchOpen && (
             <button
-              onClick={() => signOut()}
-              title={session.user?.email ?? undefined}
-              className="whitespace-nowrap rounded-md px-2 py-1 text-sm opacity-80 hover:bg-primary hover:opacity-100"
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setMobileSearchOpen(false)
+                setSearchFocus(false)
+              }}
+              className="hidden shrink-0 text-sm font-medium text-white/70 hover:text-white mobile:block"
             >
-              Sign out
+              Cancel
             </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => signIn('google')}
-            disabled={authStatus === 'loading'}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-black transition hover:bg-white/85 disabled:opacity-50"
-          >
-            <FcGoogle size={18} />
-            Sign in
-          </button>
-        )}
+          )}
+        </div>
+
+        <AccountMenu />
       </Container>
     </div>
   )
