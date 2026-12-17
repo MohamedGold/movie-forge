@@ -56,12 +56,16 @@ export const cleanName = (v: unknown) =>
 export const cleanCode = (v: unknown) =>
   typeof v === 'string' && /^[A-Z2-9]{5}$/.test(v.toUpperCase()) ? v.toUpperCase() : null
 
+const cleanYear = (v: unknown) => (Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 2100 ? (v as number) : undefined)
+
 // Filters from the browser, kept to known values
 export const cleanFilters = (raw: any): PickFilters => ({
   mediaType: raw?.mediaType === 'tv' ? 'tv' : 'movie',
   genres: Array.isArray(raw?.genres) ? raw.genres.filter((g: unknown) => Number.isInteger(g)).slice(0, 10) : [],
   recent: !!raw?.recent,
   source: raw?.source === 'lists' ? 'lists' : 'discover',
+  ...(!raw?.recent && cleanYear(raw?.yearFrom) && { yearFrom: cleanYear(raw.yearFrom) }),
+  ...(!raw?.recent && cleanYear(raw?.yearTo) && { yearTo: cleanYear(raw.yearTo) }),
   ...(raw?.source !== 'lists' && countryName(raw?.country) && { country: raw.country as string }),
 })
 

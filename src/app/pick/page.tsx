@@ -65,7 +65,7 @@ export default function Pick() {
     setStep('loading')
     const films = await pickCandidates(filters, 14)
     if (!films.length) {
-      setError('Nothing matches these filters. Try fewer genres or turn off New releases.')
+      setError('Nothing matches these filters. Try fewer genres or a wider release window.')
       setStep('setup')
       return
     }

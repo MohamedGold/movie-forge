@@ -95,14 +95,16 @@ export const getTopRated = async (
   page = 1,
   genreId?: string, // genreId is optional
   country?: string,
-  anime?: boolean
+  anime?: boolean,
+  release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {}
 ): Promise<{
   films: Film[]
   totalPages: number
 }> => {
   try {
+    const span = releaseParams(mediaType, release)
     // Use /discover endpoint only if a genreId is specified
-    const endpoint = genreId || country || anime
+    const endpoint = genreId || country || anime || Object.keys(span).length
       ? `/discover/${mediaType}`
       : `/${mediaType}/top_rated`
 
@@ -111,7 +113,8 @@ export const getTopRated = async (
       page,
     }
 
-    if (genreId || country || anime) {
+    if (genreId || country || anime || Object.keys(span).length) {
+      Object.assign(params, span)
       // Apply the genre filter with proper sorting for top-rated
       Object.assign(params, animeParams(genreId ?? '', anime))
       params.sort_by = 'vote_average.desc' // Sort by vote_average to fetch top-rated results
@@ -450,7 +453,8 @@ export const discover = async (
   page = 1,
   genreId?: string, // Add genreId as an optional parameter
   country?: string, // TMDB origin country code, e.g. KR
-  anime?: boolean
+  anime?: boolean,
+  release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {}
 ): Promise<{
   films: Film[]
   totalPages: number
@@ -467,6 +471,7 @@ export const discover = async (
         page,
         ...animeParams(genreId ?? '', anime),
         with_origin_country: country || undefined,
+        ...releaseParams(mediaType, release),
       },
     })
 
@@ -533,9 +538,32 @@ export type PickFilters = {
   recent: boolean
   source?: 'discover' | 'lists' // lists: from My List (yours alone, or everyone's in a room)
   country?: string // TMDB origin country code; Discover only (saved titles don't carry one)
+  yearFrom?: number // release years, both ends included; either can be left open
+  yearTo?: number
 }
 
 const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
+
+// Release window as TMDB discover params: "last 2 years", or a span of years (either end open)
+export const releaseParams = (mediaType: MediaType, w: { recent?: boolean; yearFrom?: number; yearTo?: number }) => {
+  const [gte, lte] = mediaType === 'movie' ? ['primary_release_date.gte', 'primary_release_date.lte'] : ['first_air_date.gte', 'first_air_date.lte']
+  const p: Record<string, string> = {}
+  if (w.recent) p[gte] = new Date(Date.now() - TWO_YEARS).toISOString().slice(0, 10)
+  else {
+    if (w.yearFrom) p[gte] = `${w.yearFrom}-01-01`
+    if (w.yearTo) p[lte] = `${w.yearTo}-12-31`
+  }
+  return p
+}
+
+const inWindow = (date: string | undefined, w: { recent?: boolean; yearFrom?: number; yearTo?: number }) => {
+  if (!w.recent && !w.yearFrom && !w.yearTo) return true
+  if (!date) return false
+  const year = new Date(date).getFullYear()
+  return w.recent
+    ? Date.parse(date) >= Date.now() - TWO_YEARS
+    : (!w.yearFrom || year >= w.yearFrom) && (!w.yearTo || year <= w.yearTo)
+}
 
 // Does a saved title fit the filters? Used when picking from My List
 export const matchesFilters = (
@@ -545,7 +573,7 @@ export const matchesFilters = (
   f.mediaType === filters.mediaType &&
   // shortcut: saved titles carry no keywords, so in My List Anime matches any animation
   filters.genres.every((g) => f.genreIds?.includes(g === ANIME ? ANIMATION : g)) &&
-  (!filters.recent || (!!f.releaseDate && Date.parse(f.releaseDate) >= Date.now() - TWO_YEARS))
+  inWindow(f.releaseDate, filters)
 
 // Well-rated titles that match the filters, from a random results page, shuffled.
 // Used by Pick for Me: the solo reel in the browser and the friends room on the server.
@@ -569,10 +597,9 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
   if (anime) params.with_keywords = ANIME_KEYWORD
   else if (genres.includes(ANIMATION)) params.without_keywords = ANIME_KEYWORD // Animation = not anime
   if (f.mediaType === 'tv') params.without_genres = NOT_ACTING_GENRES.join(',')
-  if (f.recent) {
-    const since = new Date(Date.now() - TWO_YEARS).toISOString().slice(0, 10)
-    params[f.mediaType === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte'] = since
-  }
+  // a year span ending in the future still leaves out what hasn't come out (country picks set "today")
+  const span = releaseParams(f.mediaType, f)
+  for (const [k, v] of Object.entries(span)) params[k] = k.endsWith('.lte') && params[k] && String(params[k]) < v ? params[k] : v
   const get = (page: number) =>
     axiosClient.get<{ results: unknown[]; total_pages: number; total_results: number }>(`/discover/${f.mediaType}`, {
       params: { ...params, page },

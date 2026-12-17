@@ -11,6 +11,8 @@ import Card from './Card'
 import { discover, getTopRated, search, getGenres } from '@/api/tmdb-api'
 import { genreChipClass, tmdbImageSrc } from '@/utilts'
 import { COUNTRIES, countryName } from '@/countries'
+import ReleaseYears, { ReleaseWindow } from './ReleaseYears'
+import { yearsLabel } from './pick/summary'
 
 const useQuery = () => {
   const params = useSearchParams()
@@ -47,6 +49,8 @@ export default function Catalog(props: Props) {
   const [tempCountry, setTempCountry] = useState('')
   const [anime, setAnime] = useState(false) // anime only: Animation + anime keyword
   const [tempAnime, setTempAnime] = useState(false)
+  const [release, setRelease] = useState<ReleaseWindow>({}) // when titles came out
+  const [tempRelease, setTempRelease] = useState<ReleaseWindow>({})
   const router = useRouter()
   const { listTitle } = useParams<any>()
   const { query } = useQuery()
@@ -71,12 +75,12 @@ export default function Catalog(props: Props) {
     case 'movie':
       title = 'Popular Movies'
       request = (page: number) =>
-        discover('movie', page, selectedGenres.join(','), country, anime)
+        discover('movie', page, selectedGenres.join(','), country, anime, release)
       break
 
     case 'tv':
       title = 'Popular TV'
-      request = (page: number) => discover('tv', page, selectedGenres.join(','), country, anime)
+      request = (page: number) => discover('tv', page, selectedGenres.join(','), country, anime, release)
       break
 
     case 'search':
@@ -88,11 +92,11 @@ export default function Catalog(props: Props) {
       if (listTitle === 'top-rated-tv') {
         title = 'Top Rated TV'
         request = (page: number) =>
-          getTopRated('tv', page, selectedGenres.join(','), country, anime)
+          getTopRated('tv', page, selectedGenres.join(','), country, anime, release)
       } else if (listTitle === 'top-rated-movies') {
         title = 'Top Rated Movies'
         request = (page: number) =>
-          getTopRated('movie', page, selectedGenres.join(','), country, anime)
+          getTopRated('movie', page, selectedGenres.join(','), country, anime, release)
       } else {
         title = listTitle as string // في حالة عدم وجود قيم محددة
       }
@@ -128,6 +132,7 @@ export default function Catalog(props: Props) {
     )
     sessionStorage.setItem(`${scrollKey}-country`, country)
     sessionStorage.setItem(`${scrollKey}-anime`, anime ? '1' : '')
+    sessionStorage.setItem(`${scrollKey}-release`, JSON.stringify(release))
   }
 
   const handlePageChange = (pageNumber: number) => {
@@ -161,7 +166,10 @@ export default function Catalog(props: Props) {
     )
   }
 
-  const applyGenres = (ids: string[], nextCountry = country, nextAnime = anime) => {
+  const applyGenres = (ids: string[], nextCountry = country, nextAnime = anime, nextRelease = release) => {
+    setRelease(nextRelease)
+    setTempRelease(nextRelease)
+    sessionStorage.setItem(`${scrollKey}-release`, JSON.stringify(nextRelease))
     setSelectedGenres(ids)
     setTemporarySelectedGenres(ids)
     setCountry(nextCountry)
@@ -213,7 +221,7 @@ export default function Catalog(props: Props) {
         }, 100)
       }
     }
-  }, [query, props.type, currentPage, isInitialized, selectedGenres, country, anime])
+  }, [query, props.type, currentPage, isInitialized, selectedGenres, country, anime, release])
 
   useEffect(() => {
     setCurrentPage(1)
@@ -253,6 +261,11 @@ export default function Catalog(props: Props) {
       setCountry(savedCountry)
       setTempCountry(savedCountry)
     }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(`${scrollKey}-release`) ?? '{}')
+      setRelease(saved)
+      setTempRelease(saved)
+    } catch {}
     if (sessionStorage.getItem(`${scrollKey}-anime`)) {
       setAnime(true)
       setTempAnime(true)
@@ -279,7 +292,8 @@ export default function Catalog(props: Props) {
     }
   }, [])
 
-  const activeFilters = selectedGenres.length + (country ? 1 : 0) + (anime ? 1 : 0)
+  const releaseLabel = release.recent ? 'Last 2 years' : yearsLabel(release.yearFrom, release.yearTo)
+  const activeFilters = selectedGenres.length + (country ? 1 : 0) + (anime ? 1 : 0) + (releaseLabel ? 1 : 0)
 
   const renderPageNumbers = () => {
     const pages = []
@@ -320,6 +334,7 @@ export default function Catalog(props: Props) {
             onClick={() => {
               setTempCountry(country)
               setTempAnime(anime)
+              setTempRelease(release)
               setIsFilterOpen(true)
             }}
           >
@@ -329,7 +344,7 @@ export default function Catalog(props: Props) {
           <button
             hidden={activeFilters === 0}
             className="h-10 rounded-full px-5 text-sm font-medium text-white/60 ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-white"
-            onClick={() => applyGenres([], '', false)}
+            onClick={() => applyGenres([], '', false, {})}
           >
             Clear All Filters
           </button>
@@ -340,6 +355,16 @@ export default function Catalog(props: Props) {
       {activeFilters > 0 && (
         <div className="mt-4 mb-2 flex flex-wrap items-center justify-center gap-2 px-3 text-sm">
           <span className="opacity-70">Filtered by:</span>
+          {releaseLabel && (
+            <button
+              onClick={() => applyGenres(selectedGenres, country, anime, {})}
+              className="flex items-center gap-1 rounded-full bg-indigo-700/30 px-2.5 py-0.5 text-xs font-medium text-indigo-100 ring-1 ring-indigo-400/40 hover:opacity-80"
+              aria-label="Remove release years filter"
+            >
+              {releaseLabel}
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
           {anime && (
             <button
               onClick={() => applyGenres(selectedGenres, country, false)}
@@ -417,6 +442,8 @@ export default function Catalog(props: Props) {
                 </button>
               ))}
             </div>
+            <h2 className="mt-6 mb-3 text-lg font-bold">Released</h2>
+            <ReleaseYears value={tempRelease} onChange={setTempRelease} center={false} />
             <h2 className="mt-6 mb-3 text-lg font-bold">Country</h2>
             <div className="mb-6 flex flex-wrap gap-2">
               {[['', 'Any'], ...COUNTRIES].map(([code, name]) => (
@@ -440,6 +467,7 @@ export default function Catalog(props: Props) {
                   setTemporarySelectedGenres([])
                   setTempCountry('')
                   setTempAnime(false)
+                  setTempRelease({})
                   sessionStorage.setItem(
                     `${scrollKey}-temporarySelectedGenres`,
                     JSON.stringify([])
@@ -456,7 +484,7 @@ export default function Catalog(props: Props) {
               </button>
               <button
                 className="h-10 rounded-full bg-indigo-700 px-6 text-sm font-semibold shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"
-                onClick={() => applyGenres(temporarySelectedGenres, tempCountry, tempAnime)}
+                onClick={() => applyGenres(temporarySelectedGenres, tempCountry, tempAnime, tempRelease)}
               >
                 Find
               </button>

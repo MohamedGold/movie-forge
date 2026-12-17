@@ -1,5 +1,6 @@
 'use client'
 import { COUNTRIES } from '@/countries'
+import ReleaseYears from '@/components/ReleaseYears'
 import { ANIME, PickFilters } from '@/api/tmdb-api'
 import { useGlobalContext } from '@/app/RootLayout'
 
@@ -111,28 +112,13 @@ export default function Filters({
         </div>
       )}
 
-      <label className="flex cursor-pointer select-none items-center gap-3 text-sm text-white/80">
-        <span
-          role="switch"
-          aria-checked={value.recent}
-          className={`relative h-6 w-11 rounded-full ring-1 transition ${
-            value.recent ? 'bg-indigo-700 ring-indigo-400/50' : 'bg-white/10 ring-white/15'
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${
-              value.recent ? 'left-[22px]' : 'left-0.5'
-            }`}
-          />
-        </span>
-        <input
-          type="checkbox"
-          className="sr-only"
-          checked={value.recent}
-          onChange={(e) => onChange({ ...value, recent: e.target.checked })}
+      <div className="flex flex-col items-center gap-3">
+        <p className="text-sm text-white/60">Released</p>
+        <ReleaseYears
+          value={value}
+          onChange={(w) => onChange({ ...value, recent: !!w.recent, yearFrom: w.yearFrom, yearTo: w.yearTo })}
         />
-        New releases only (last 2 years)
-      </label>
+      </div>
     </div>
   )
 }

@@ -2,6 +2,10 @@ import { ANIME, type PickFilters } from '@/api/tmdb-api'
 import { countryName } from '@/countries'
 import type { Genre } from '@/interfaces'
 
+// "2015–2020", "from 2015", "until 1999", "2024"
+export const yearsLabel = (from?: number, to?: number) =>
+  from && to ? (from === to ? String(from) : `${from}–${to}`) : from ? `from ${from}` : to ? `until ${to}` : ''
+
 // "TV shows · Action, Comedy · new releases": what a room is picking from
 export const filtersSummary = (f: PickFilters, genres: Genre[]) =>
   [
@@ -19,7 +23,7 @@ export const filtersSummary = (f: PickFilters, genres: Genre[]) =>
           .filter(Boolean)
           .join(', ')
       : 'any genre',
-    f.recent ? 'new releases' : '',
+    f.recent ? 'new releases' : yearsLabel(f.yearFrom, f.yearTo),
     f.source === 'lists' ? "from everyone's My List" : '',
   ]
     .filter(Boolean)

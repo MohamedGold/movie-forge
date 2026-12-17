@@ -7,7 +7,7 @@ interface Props {
   onHide: () => void
   alternates?: string[] // more YouTube keys to try when one can't play here (deleted, blocked, no embedding)
   // the title being shown: once every known trailer fails, YouTube is searched for it
-  film?: { title: string; releaseDate?: string }
+  film?: { id: number; mediaType: string; title: string; releaseDate?: string }
 }
 
 const embed = (key: string) => `https://www.youtube.com/embed/${key}?autoplay=0`
@@ -64,7 +64,8 @@ export default function TrailerModal(props: Props) {
   useEffect(() => {
     if (!show || current || search !== 'idle' || !query || !released) return
     setSearch('busy')
-    fetch(`/api/trailer-search?q=${encodeURIComponent(query)}`)
+    // the server looks the title up on TMDB (original name, language) and searches with that
+    fetch(`/api/trailer-search?type=${film!.mediaType}&id=${film!.id}`)
       .then((r) => r.json())
       .then((d) => setFound(Array.isArray(d.keys) ? d.keys : []))
       .catch(() => {})
