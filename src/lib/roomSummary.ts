@@ -1,4 +1,4 @@
-import { getGenres } from '@/api/tmdb-api'
+import { ANIME, getGenres } from '@/api/tmdb-api'
 import { filtersSummary } from '@/components/pick/summary'
 import { rooms, cleanCode, RoomDoc } from './rooms'
 
@@ -18,7 +18,7 @@ export const roomSummary = async (code: string) => {
   return {
     room,
     host: room.players.find((p) => p.id === room!.hostId)?.name ?? 'A friend',
-    what: mediaType === 'tv' ? 'a show' : 'a movie',
+    what: ids.includes(ANIME) ? 'an anime' : mediaType === 'tv' ? 'a show' : 'a movie',
     details: filtersSummary(room.filters, all),
   }
 }

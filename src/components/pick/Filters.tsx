@@ -21,7 +21,11 @@ export default function Filters({
   onChange: (f: PickFilters) => void
 }) {
   const { genres } = useGlobalContext()
-  const list = genres[value.mediaType].filter((g) => !HIDDEN_GENRES.includes(g.id))
+  // Anime is a kind of its own here (anime series): the ANIME marker rides in genres, and Animation goes
+  const anime = value.genres.includes(ANIME)
+  const kind = anime ? 'anime' : value.mediaType
+  const chosen = value.genres.filter((g) => g !== ANIME)
+  const list = genres[value.mediaType].filter((g) => !HIDDEN_GENRES.includes(g.id) && !(anime && g.id === 16))
   const toggleGenre = (id: number) =>
     onChange({
       ...value,
@@ -31,18 +35,34 @@ export default function Filters({
   return (
     <div className="flex flex-col items-center gap-6">
       <div className="flex rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10">
-        {(['movie', 'tv'] as const).map((t) => (
+        {(['movie', 'tv', 'anime'] as const).map((t) => (
           <button
             key={t}
-            onClick={() => onChange({ ...value, mediaType: t, genres: [] })}
-            className={`rounded-full px-6 py-2 text-sm font-semibold transition ${
-              value.mediaType === t ? 'bg-indigo-700 text-white shadow-lg shadow-indigo-950/50' : 'text-white/65 hover:text-white'
+            onClick={() =>
+              onChange(
+                t === 'anime'
+                  ? { ...value, mediaType: 'tv', genres: [ANIME], country: undefined }
+                  : { ...value, mediaType: t, genres: [] }
+              )
+            }
+            className={`rounded-full px-6 py-2 text-sm font-semibold transition mobile:px-4 ${
+              kind === t ? 'bg-indigo-700 text-white shadow-lg shadow-indigo-950/50' : 'text-white/65 hover:text-white'
             }`}
           >
-            {t === 'movie' ? 'Movie' : 'TV Show'}
+            {t === 'movie' ? 'Movie' : t === 'tv' ? 'TV Show' : 'Anime'}
           </button>
         ))}
       </div>
+
+      {anime && (
+        <div className="-mt-2 flex gap-2">
+          {(['tv', 'movie'] as const).map((t) => (
+            <button key={t} className={pill(value.mediaType === t)} onClick={() => onChange({ ...value, mediaType: t, genres: [ANIME] })}>
+              {t === 'tv' ? 'Series' : 'Movies'}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-col items-center gap-2">
         <div className="flex flex-wrap justify-center gap-2">
@@ -63,10 +83,10 @@ export default function Filters({
       <div className="flex max-w-3xl flex-col items-center gap-3">
         <p className="text-sm text-white/60">Pick genres, or leave it on Any</p>
         <div className="flex flex-wrap justify-center gap-2">
-          <button className={pill(!value.genres.length)} onClick={() => onChange({ ...value, genres: [] })}>
+          <button className={pill(!chosen.length)} onClick={() => onChange({ ...value, genres: anime ? [ANIME] : [] })}>
             Any
           </button>
-          {list.flatMap((g) => [g, ...(g.id === 16 ? [{ id: ANIME, name: 'Anime' }] : [])]).map((g) => (
+          {list.map((g) => (
             <button key={g.id} className={pill(value.genres.includes(g.id))} onClick={() => toggleGenre(g.id)}>
               {g.name}
             </button>
@@ -75,7 +95,7 @@ export default function Filters({
       </div>
 
       {/* My List titles don't carry a country, so this only narrows Discover */}
-      {value.source !== 'lists' && (
+      {value.source !== 'lists' && !anime && (
         <div className="flex max-w-3xl flex-col items-center gap-3">
           <p className="text-sm text-white/60">Country</p>
           <div className="flex flex-wrap justify-center gap-2">

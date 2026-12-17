@@ -78,18 +78,31 @@ export const getPopular = async (
   return []
 }
 
+// Pick for Me's own "Anime" marker: TMDB files anime under Animation, and tells it apart only by keyword
+export const ANIME = -1
+const ANIMATION = 16
+const ANIME_KEYWORD = 210024
+
+// Anime: Animation + the anime keyword. Plain Animation leaves anime out.
+const animeParams = (genres: string, anime?: boolean): Record<string, string | number> => {
+  const ids = genres ? genres.split(',') : []
+  if (anime) return { with_genres: Array.from(new Set([...ids, String(ANIMATION)])).join(','), with_keywords: ANIME_KEYWORD }
+  return { ...(genres && { with_genres: genres }), ...(ids.includes(String(ANIMATION)) && { without_keywords: ANIME_KEYWORD }) }
+}
+
 export const getTopRated = async (
   mediaType: MediaType,
   page = 1,
   genreId?: string, // genreId is optional
-  country?: string
+  country?: string,
+  anime?: boolean
 ): Promise<{
   films: Film[]
   totalPages: number
 }> => {
   try {
     // Use /discover endpoint only if a genreId is specified
-    const endpoint = genreId || country
+    const endpoint = genreId || country || anime
       ? `/discover/${mediaType}`
       : `/${mediaType}/top_rated`
 
@@ -98,12 +111,12 @@ export const getTopRated = async (
       page,
     }
 
-    if (genreId || country) {
+    if (genreId || country || anime) {
       // Apply the genre filter with proper sorting for top-rated
-      if (genreId) params.with_genres = genreId
+      Object.assign(params, animeParams(genreId ?? '', anime))
       params.sort_by = 'vote_average.desc' // Sort by vote_average to fetch top-rated results
       // a threshold so the results are actually "top-rated"; smaller film industries get far fewer votes
-      params['vote_count.gte'] = country ? 30 : 200
+      params['vote_count.gte'] = country || anime ? 30 : 200
     }
     if (country) params.with_origin_country = country
 
@@ -393,7 +406,8 @@ export const discover = async (
   mediaType: MediaType,
   page = 1,
   genreId?: string, // Add genreId as an optional parameter
-  country?: string // TMDB origin country code, e.g. KR
+  country?: string, // TMDB origin country code, e.g. KR
+  anime?: boolean
 ): Promise<{
   films: Film[]
   totalPages: number
@@ -408,7 +422,7 @@ export const discover = async (
     >(`/discover/${mediaType}`, {
       params: {
         page,
-        with_genres: genreId, // Pass genre ID to the API
+        ...animeParams(genreId ?? '', anime),
         with_origin_country: country || undefined,
       },
     })
@@ -479,11 +493,6 @@ export type PickFilters = {
 }
 
 const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
-
-// Pick for Me's own "Anime" genre: TMDB files anime under Animation, and tells it apart only by keyword
-export const ANIME = -1
-const ANIMATION = 16
-const ANIME_KEYWORD = 210024
 
 // Does a saved title fit the filters? Used when picking from My List
 export const matchesFilters = (
