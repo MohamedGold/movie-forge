@@ -10,10 +10,19 @@ const DAY = 24 * 3600 * 1000
 const youtubeId = (v: any): string | null =>
   v?.youtube_id ?? String(v?.embed_url ?? v?.url ?? '').match(/(?:embed\/|v=|youtu\.be\/)([\w-]{11})/)?.[1] ?? null
 
+// shortcut: per server instance only; a cold instance tries Jikan once more
+let downUntil = 0 // Jikan didn't answer: don't make every trailer wait on it for a while
 const jikan = async (path: string) => {
-  const res = await fetch(`${JIKAN}${path}`, { signal: AbortSignal.timeout(6000) })
-  if (!res.ok) throw new Error(`Jikan ${res.status}`)
-  return res.json()
+  if (Date.now() < downUntil) throw new Error('Jikan down')
+  try {
+    const res = await fetch(`${JIKAN}${path}`, { signal: AbortSignal.timeout(4000) })
+    if (res.status >= 500) throw new Error(`Jikan ${res.status}`)
+    if (!res.ok) throw Object.assign(new Error(`Jikan ${res.status}`), { soft: true })
+    return res.json()
+  } catch (e: any) {
+    if (!e.soft) downUntil = Date.now() + 10 * 60 * 1000
+    throw e
+  }
 }
 
 // Every trailer and PV MyAnimeList shows for an anime. MAL often links the studio's own PV,

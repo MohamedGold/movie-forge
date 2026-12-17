@@ -16,9 +16,11 @@ export default function PickResult({ film, children }: { film: Film; children?: 
   const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
 
   const playTrailer = async () => {
+    setMoreTrailers([])
+    setTrailer('loading') // open the window now, with a spinner
     const [first, ...rest] = await getTrailers(film.mediaType, film.id)
     setMoreTrailers(rest.map((t) => t.key))
-    setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
+    setTrailer((s) => (s === 'loading' ? (first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none') : s))
   }
 
   return (

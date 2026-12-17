@@ -35,14 +35,14 @@ export default function Home() {
   const globalContext = useGlobalContext()
 
   const playTrailer = async (film: Film) => {
-    const trailers = await getTrailers(film.mediaType, film.id)
-    setMoreTrailers(trailers.slice(1).map((t) => t.key))
     setTrailerFilm(film)
-    // 'none' makes the modal say there is no trailer instead of failing silently
-    setTrailerModelSrc(
-      trailers[0] ? `https://www.youtube.com/embed/${trailers[0].key}?autoplay=0` : 'none'
-    )
+    setMoreTrailers([])
+    setTrailerModelSrc('loading') // open the window now, with a spinner
     setAutoplay(false) // Disable autoplay when trailer is played
+    const [first, ...rest] = await getTrailers(film.mediaType, film.id)
+    setMoreTrailers(rest.map((t) => t.key))
+    // 'none' makes the modal say there is no trailer instead of failing silently
+    setTrailerModelSrc((s) => (s === 'loading' ? (first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none') : s))
   }
 
     const handleModalClose = () => {

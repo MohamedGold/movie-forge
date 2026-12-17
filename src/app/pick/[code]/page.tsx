@@ -138,10 +138,12 @@ export default function Room() {
   }
 
   const playTrailer = async (f: RoomFilm) => {
+    setTrailerFilm(f)
+    setMoreTrailers([])
+    setTrailer('loading') // open the window now, with a spinner
     const [first, ...rest] = await getTrailers(f.mediaType, f.id)
     setMoreTrailers(rest.map((t) => t.key))
-    setTrailerFilm(f)
-    setTrailer(first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none')
+    setTrailer((s) => (s === 'loading' ? (first ? `https://www.youtube.com/embed/${first.key}?autoplay=0` : 'none') : s))
   }
 
   if (missing) {

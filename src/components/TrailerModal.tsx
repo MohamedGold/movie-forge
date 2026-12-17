@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MdClose, MdOpenInNew, MdVideocamOff } from 'react-icons/md'
 
 interface Props {
-  src: string | null
+  src: string | null // a YouTube embed URL; 'loading' while trailers are being fetched; 'none' when there are none
   onHide: () => void
   alternates?: string[] // more YouTube keys to try when one can't play here (deleted, blocked, no embedding)
   // the title being shown: once every known trailer fails, YouTube is searched for it
@@ -51,7 +51,8 @@ export default function TrailerModal(props: Props) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  const known = props.src && props.src !== 'none' ? [props.src, ...(props.alternates ?? []).map(embed)] : []
+  const loading = props.src === 'loading'
+  const known = props.src && props.src !== 'none' && !loading ? [props.src, ...(props.alternates ?? []).map(embed)] : []
   const urls = [...known, ...found.map(embed).filter((u) => !known.some((k) => k.startsWith(u)))]
   const current = urls[tries]
 
@@ -62,7 +63,7 @@ export default function TrailerModal(props: Props) {
 
   // nothing left to try: look the trailer up on YouTube (only for titles that are already out)
   useEffect(() => {
-    if (!show || current || search !== 'idle' || !query || !released) return
+    if (!show || loading || current || search !== 'idle' || !query || !released) return
     setSearch('busy')
     // the server looks the title up on TMDB (original name, language) and searches with that
     fetch(`/api/trailer-search?type=${film!.mediaType}&id=${film!.id}`)
@@ -70,9 +71,9 @@ export default function TrailerModal(props: Props) {
       .then((d) => setFound(Array.isArray(d.keys) ? d.keys : []))
       .catch(() => {})
       .finally(() => setSearch('done'))
-  }, [show, current, search, query, released])
+  }, [show, loading, current, search, query, released])
 
-  const searching = !current && search !== 'done' && !!query && released
+  const searching = loading || (!current && search !== 'done' && !!query && released)
   // the src already carries a query string (?autoplay=0)
   const src = current ? `${current}&vq=hd720&enablejsapi=1` : ''
 
@@ -100,7 +101,10 @@ export default function TrailerModal(props: Props) {
           {show && !current && (
             <div className="grid h-full w-full place-items-center content-center gap-2 px-6 text-center text-white/50">
               {searching ? (
-                <p className="animate-pulse text-sm font-medium">Looking for a trailer…</p>
+                <>
+                  <span className="size-9 animate-spin rounded-full border-[3px] border-white/15 border-t-indigo-400" />
+                  <p className="mt-1 text-sm font-medium">Loading trailer…</p>
+                </>
               ) : (
                 <>
                   <MdVideocamOff size={40} />
