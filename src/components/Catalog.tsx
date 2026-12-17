@@ -10,6 +10,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Card from './Card'
 import { discover, getTopRated, search, getGenres } from '@/api/tmdb-api'
 import { genreChipClass, tmdbImageSrc } from '@/utilts'
+import { COUNTRIES, countryName } from '@/countries'
 
 const useQuery = () => {
   const params = useSearchParams()
@@ -42,6 +43,8 @@ export default function Catalog(props: Props) {
     string[]
   >([])
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [country, setCountry] = useState('') // TMDB origin country code, '' = any
+  const [tempCountry, setTempCountry] = useState('')
   const router = useRouter()
   const { listTitle } = useParams<any>()
   const { query } = useQuery()
@@ -66,12 +69,12 @@ export default function Catalog(props: Props) {
     case 'movie':
       title = 'Popular Movies'
       request = (page: number) =>
-        discover('movie', page, selectedGenres.join(','))
+        discover('movie', page, selectedGenres.join(','), country)
       break
 
     case 'tv':
       title = 'Popular TV'
-      request = (page: number) => discover('tv', page, selectedGenres.join(','))
+      request = (page: number) => discover('tv', page, selectedGenres.join(','), country)
       break
 
     case 'search':
@@ -83,11 +86,11 @@ export default function Catalog(props: Props) {
       if (listTitle === 'top-rated-tv') {
         title = 'Top Rated TV'
         request = (page: number) =>
-          getTopRated('tv', page, selectedGenres.join(','))
+          getTopRated('tv', page, selectedGenres.join(','), country)
       } else if (listTitle === 'top-rated-movies') {
         title = 'Top Rated Movies'
         request = (page: number) =>
-          getTopRated('movie', page, selectedGenres.join(','))
+          getTopRated('movie', page, selectedGenres.join(','), country)
       } else {
         title = listTitle as string // في حالة عدم وجود قيم محددة
       }
@@ -121,6 +124,7 @@ export default function Catalog(props: Props) {
       `${scrollKey}-temporarySelectedGenres`,
       JSON.stringify(temporarySelectedGenres)
     )
+    sessionStorage.setItem(`${scrollKey}-country`, country)
   }
 
   const handlePageChange = (pageNumber: number) => {
@@ -154,9 +158,12 @@ export default function Catalog(props: Props) {
     )
   }
 
-  const applyGenres = (ids: string[]) => {
+  const applyGenres = (ids: string[], nextCountry = country) => {
     setSelectedGenres(ids)
     setTemporarySelectedGenres(ids)
+    setCountry(nextCountry)
+    setTempCountry(nextCountry)
+    sessionStorage.setItem(`${scrollKey}-country`, nextCountry)
     setCurrentPage(1)
     setIsFilterOpen(false)
     sessionStorage.setItem(`${scrollKey}-selectedGenres`, JSON.stringify(ids))
@@ -200,7 +207,7 @@ export default function Catalog(props: Props) {
         }, 100)
       }
     }
-  }, [query, props.type, currentPage, isInitialized, selectedGenres])
+  }, [query, props.type, currentPage, isInitialized, selectedGenres, country])
 
   useEffect(() => {
     setCurrentPage(1)
@@ -235,6 +242,12 @@ export default function Catalog(props: Props) {
       setTemporarySelectedGenres(JSON.parse(savedTemporarySelectedGenres))
     }
 
+    const savedCountry = sessionStorage.getItem(`${scrollKey}-country`)
+    if (savedCountry && countryName(savedCountry)) {
+      setCountry(savedCountry)
+      setTempCountry(savedCountry)
+    }
+
     if (savedScrollPosition) {
       setTimeout(() => {
         window.scrollTo(0, parseFloat(savedScrollPosition))
@@ -255,6 +268,8 @@ export default function Catalog(props: Props) {
       window.removeEventListener('scroll', handleScroll)
     }
   }, [])
+
+  const activeFilters = selectedGenres.length + (country ? 1 : 0)
 
   const renderPageNumbers = () => {
     const pages = []
@@ -292,15 +307,18 @@ export default function Catalog(props: Props) {
         <div className="mt-2 flex justify-center gap-2">
           <button
             className="flex h-10 items-center gap-2 rounded-full bg-white/[0.06] px-5 text-sm font-medium ring-1 ring-white/10 transition hover:bg-white/[0.12]"
-            onClick={() => setIsFilterOpen(true)}
+            onClick={() => {
+              setTempCountry(country)
+              setIsFilterOpen(true)
+            }}
           >
             <MdTune size={18} className="opacity-70" />
-            Filter{selectedGenres.length > 0 && ` (${selectedGenres.length})`}
+            Filter{activeFilters > 0 && ` (${activeFilters})`}
           </button>
           <button
-            hidden={selectedGenres.length === 0}
+            hidden={activeFilters === 0}
             className="h-10 rounded-full px-5 text-sm font-medium text-white/60 ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:text-white"
-            onClick={() => applyGenres([])}
+            onClick={() => applyGenres([], '')}
           >
             Clear All Filters
           </button>
@@ -308,9 +326,19 @@ export default function Catalog(props: Props) {
       )}
 
       {/* the active filter has to be visible, or a filtered list looks like a broken one */}
-      {selectedGenres.length > 0 && (
+      {activeFilters > 0 && (
         <div className="mt-4 mb-2 flex flex-wrap items-center justify-center gap-2 px-3 text-sm">
           <span className="opacity-70">Filtered by:</span>
+          {country && (
+            <button
+              onClick={() => applyGenres(selectedGenres, '')}
+              className="flex items-center gap-1 rounded-full bg-indigo-700/30 px-2.5 py-0.5 text-xs font-medium text-indigo-100 ring-1 ring-indigo-400/40 hover:opacity-80"
+              aria-label={`Remove ${countryName(country)} filter`}
+            >
+              {countryName(country)}
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
           {selectedGenres.map((id) => (
             <button
               key={id}
@@ -330,10 +358,10 @@ export default function Catalog(props: Props) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div
             ref={modalRef}
-            className="mt-10 w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
+            className="mt-10 max-h-[85vh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] overflow-y-auto rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
           >
             <h2 className="text-lg font-bold mb-4">Select Genres</h2>
-            <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 overflow-y-auto gap-4 mt-10 mb-4">
+            <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 overflow-y-auto gap-3 mt-2 mb-4">
               {genres.map((genre) => (
                 <button
                   key={String(genre.id)}
@@ -348,11 +376,28 @@ export default function Catalog(props: Props) {
                 </button>
               ))}
             </div>
+            <h2 className="mt-6 mb-3 text-lg font-bold">Country</h2>
+            <div className="mb-6 flex flex-wrap gap-2">
+              {[['', 'Any'], ...COUNTRIES].map(([code, name]) => (
+                <button
+                  key={code || 'any'}
+                  onClick={() => setTempCountry(code)}
+                  className={`rounded-full px-3.5 py-1.5 text-sm transition ${
+                    tempCountry === code
+                      ? 'bg-indigo-700/40 text-white ring-1 ring-indigo-400/60'
+                      : 'bg-white/[0.05] ring-1 ring-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
             <div className="flex justify-end gap-2">
               <button
                 className="mr-auto h-10 rounded-full px-4 text-sm font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white"
                 onClick={() => {
                   setTemporarySelectedGenres([])
+                  setTempCountry('')
                   sessionStorage.setItem(
                     `${scrollKey}-temporarySelectedGenres`,
                     JSON.stringify([])
@@ -369,7 +414,7 @@ export default function Catalog(props: Props) {
               </button>
               <button
                 className="h-10 rounded-full bg-indigo-700 px-6 text-sm font-semibold shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"
-                onClick={() => applyGenres(temporarySelectedGenres)}
+                onClick={() => applyGenres(temporarySelectedGenres, tempCountry)}
               >
                 Find
               </button>

@@ -1,5 +1,6 @@
 import { Film } from '@/interfaces'
 import { matchesFilters, pickCandidates, PickFilters } from '@/api/tmdb-api'
+import { countryName } from '@/countries'
 import { getDb } from './mongodb'
 
 // A Pick for Me room with friends. Lives in MongoDB; Atlas deletes it a day after it was made.
@@ -61,6 +62,7 @@ export const cleanFilters = (raw: any): PickFilters => ({
   genres: Array.isArray(raw?.genres) ? raw.genres.filter((g: unknown) => Number.isInteger(g)).slice(0, 10) : [],
   recent: !!raw?.recent,
   source: raw?.source === 'lists' ? 'lists' : 'discover',
+  ...(raw?.source !== 'lists' && countryName(raw?.country) && { country: raw.country as string }),
 })
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L

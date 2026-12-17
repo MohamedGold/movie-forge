@@ -18,7 +18,7 @@ import { FcGoogle } from 'react-icons/fc'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MdCheck, MdCheckCircle, MdContentCopy, MdPlayArrow, MdShare, MdRefresh, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
+import { MdCheck, MdCheckCircle, MdContentCopy, MdOpenInNew, MdPlayArrow, MdShare, MdRefresh, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
 
 const POLL_MS = 2000
 type Reveal = 'idle' | 'countdown' | 'reel' | 'shown'
@@ -377,10 +377,22 @@ export default function Room() {
                       </span>
                     )}
                     {f.releaseDate && <span>{new Date(f.releaseDate).getFullYear()}</span>}
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 text-xs text-white/70">
                     <button onClick={() => playTrailer(f)} className="flex items-center gap-0.5 rounded-full px-2 py-0.5 ring-1 ring-white/15 hover:bg-white/10">
                       <MdPlayArrow size={14} />
                       Trailer
                     </button>
+                    {/* new tab, so the room keeps running here */}
+                    <a
+                      href={`/${f.mediaType}/${f.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="flex items-center gap-1 rounded-full px-2 py-0.5 ring-1 ring-white/15 hover:bg-white/10"
+                    >
+                      Details
+                      <MdOpenInNew size={12} />
+                    </a>
                   </div>
                 </div>
               )

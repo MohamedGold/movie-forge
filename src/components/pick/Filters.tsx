@@ -1,4 +1,5 @@
 'use client'
+import { COUNTRIES } from '@/countries'
 import { PickFilters } from '@/api/tmdb-api'
 import { useGlobalContext } from '@/app/RootLayout'
 
@@ -48,7 +49,7 @@ export default function Filters({
           <button className={pill(value.source !== 'lists')} onClick={() => onChange({ ...value, source: 'discover' })}>
             Discover new
           </button>
-          <button className={pill(value.source === 'lists')} onClick={() => onChange({ ...value, source: 'lists' })}>
+          <button className={pill(value.source === 'lists')} onClick={() => onChange({ ...value, source: 'lists', country: undefined })}>
             From My List
           </button>
         </div>
@@ -72,6 +73,23 @@ export default function Filters({
           ))}
         </div>
       </div>
+
+      {/* My List titles don't carry a country, so this only narrows Discover */}
+      {value.source !== 'lists' && (
+        <div className="flex max-w-3xl flex-col items-center gap-3">
+          <p className="text-sm text-white/60">Country</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button className={pill(!value.country)} onClick={() => onChange({ ...value, country: undefined })}>
+              Any
+            </button>
+            {COUNTRIES.map(([code, name]) => (
+              <button key={code} className={pill(value.country === code)} onClick={() => onChange({ ...value, country: code })}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <label className="flex cursor-pointer select-none items-center gap-3 text-sm text-white/80">
         <span

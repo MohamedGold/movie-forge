@@ -81,28 +81,31 @@ export const getPopular = async (
 export const getTopRated = async (
   mediaType: MediaType,
   page = 1,
-  genreId?: string // genreId is optional
+  genreId?: string, // genreId is optional
+  country?: string
 ): Promise<{
   films: Film[]
   totalPages: number
 }> => {
   try {
     // Use /discover endpoint only if a genreId is specified
-    const endpoint = genreId
+    const endpoint = genreId || country
       ? `/discover/${mediaType}`
       : `/${mediaType}/top_rated`
 
     // Set parameters accordingly
-    const params: { page: number; with_genres?: string; sort_by?: string } = {
+    const params: Record<string, string | number> = {
       page,
     }
 
-    if (genreId) {
+    if (genreId || country) {
       // Apply the genre filter with proper sorting for top-rated
-      params.with_genres = genreId
+      if (genreId) params.with_genres = genreId
       params.sort_by = 'vote_average.desc' // Sort by vote_average to fetch top-rated results
-      params['vote_count.gte'] = 200 // Adding a threshold to ensure the results are actually "top-rated"
+      // a threshold so the results are actually "top-rated"; smaller film industries get far fewer votes
+      params['vote_count.gte'] = country ? 30 : 200
     }
+    if (country) params.with_origin_country = country
 
     const { data } = await axiosClient.get<{
       results: unknown[]
@@ -389,7 +392,8 @@ export const getSeason = async (
 export const discover = async (
   mediaType: MediaType,
   page = 1,
-  genreId?: string // Add genreId as an optional parameter
+  genreId?: string, // Add genreId as an optional parameter
+  country?: string // TMDB origin country code, e.g. KR
 ): Promise<{
   films: Film[]
   totalPages: number
@@ -405,6 +409,7 @@ export const discover = async (
       params: {
         page,
         with_genres: genreId, // Pass genre ID to the API
+        with_origin_country: country || undefined,
       },
     })
 
@@ -470,6 +475,7 @@ export type PickFilters = {
   genres: number[]
   recent: boolean
   source?: 'discover' | 'lists' // lists: from My List (yours alone, or everyone's in a room)
+  country?: string // TMDB origin country code; Discover only (saved titles don't carry one)
 }
 
 const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
@@ -489,8 +495,10 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
   const params: Record<string, string | number> = {
     sort_by: 'popularity.desc',
     'vote_average.gte': 6.5,
-    'vote_count.gte': f.mediaType === 'movie' ? 300 : 100,
+    // a country's own films get far fewer votes than Hollywood's: Egyptian action needs 20, not 300
+    'vote_count.gte': f.country ? (f.mediaType === 'movie' ? 20 : 10) : f.mediaType === 'movie' ? 300 : 100,
   }
+  if (f.country) params.with_origin_country = f.country
   if (f.genres.length) params.with_genres = f.genres.join('|') // any of the chosen genres
   if (f.mediaType === 'tv') params.without_genres = NOT_ACTING_GENRES.join(',')
   if (f.recent) {
