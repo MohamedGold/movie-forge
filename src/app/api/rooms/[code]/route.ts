@@ -19,6 +19,20 @@ type Ctx = { params: { code: string } }
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status })
 
+// The host deletes the room for everyone
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const code = cleanCode(params.code)
+  const me = cleanId(req.nextUrl.searchParams.get('me'))
+  if (!code || !me) return fail('Room not found', 404)
+  try {
+    const { deletedCount } = await (await rooms()).deleteOne({ _id: code, hostId: me })
+    return deletedCount ? NextResponse.json({ ok: true }) : fail('Only the host can delete the room', 403)
+  } catch (e) {
+    console.error(e)
+    return fail('Could not reach the database', 503)
+  }
+}
+
 // Every phone in the room polls this every couple of seconds
 export async function GET(req: NextRequest, { params }: Ctx) {
   const code = cleanCode(params.code)

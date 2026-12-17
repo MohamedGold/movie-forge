@@ -32,7 +32,7 @@ export type RoomView = {
   status: RoomDoc['status']
   round: number
   candidates: RoomFilm[]
-  votesByFilm: Record<number, number> | null // only once the result is in
+  votersByFilm: Record<number, string[]> | null // who picked what, only once the result is in
   winnerId: number | null
   tiedIds: number[]
 }
@@ -44,6 +44,7 @@ export const rooms = async () => {
   const col = (await getDb()).collection<RoomDoc>('rooms')
   // Atlas removes a room once expiresAt passes; creating an existing index is a no-op
   await col.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+  await col.createIndex({ 'players.id': 1 }) // "Your rooms" looks rooms up by player
   return col
 }
 
@@ -86,10 +87,11 @@ export const view = (room: RoomDoc, me: string | null, titles?: Record<string, n
   status: room.status,
   round: room.round,
   candidates: room.candidates,
-  votesByFilm:
+  votersByFilm:
     room.status === 'done'
-      ? Object.values(room.votes).reduce<Record<number, number>>((acc, id) => {
-          acc[id] = (acc[id] ?? 0) + 1
+      ? room.players.reduce<Record<number, string[]>>((acc, p) => {
+          const film = room.votes[p.id]
+          if (film) (acc[film] ??= []).push(p.id === me ? 'You' : p.name)
           return acc
         }, {})
       : null,
@@ -156,3 +158,26 @@ export const chooseCandidates = async (room: RoomDoc): Promise<RoomFilm[]> => {
   }
   return picked
 }
+
+// One line of "Your rooms": enough to recognise the room and see where it stands
+export type RoomCard = {
+  code: string
+  isHost: boolean
+  host: string
+  filters: PickFilters
+  players: number
+  voted: number
+  status: RoomDoc['status']
+  winner: string | null
+}
+
+export const roomCard = (room: RoomDoc, me: string): RoomCard => ({
+  code: room._id,
+  isHost: room.hostId === me,
+  host: room.players.find((p) => p.id === room.hostId)?.name ?? '',
+  filters: room.filters,
+  players: room.players.length,
+  voted: Object.keys(room.votes).length,
+  status: room.status,
+  winner: room.status === 'done' ? room.candidates.find((c) => c.id === room.winnerId)?.title ?? null : null,
+})

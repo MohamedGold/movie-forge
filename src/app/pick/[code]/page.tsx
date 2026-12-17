@@ -6,6 +6,7 @@ import Loading from '@/components/Loading'
 import PickResult from '@/components/pick/PickResult'
 import { playerId, savedName, saveName } from '@/components/pick/player'
 import Reel from '@/components/pick/Reel'
+import { filtersSummary } from '@/components/pick/summary'
 import TrailerModal from '@/components/TrailerModal'
 import { useGlobalContext } from '@/app/RootLayout'
 import type { RoomFilm, RoomView } from '@/lib/rooms'
@@ -151,17 +152,7 @@ export default function Room() {
   }
 
   const host = room.players.find((p) => p.isHost)?.name ?? 'Your friend'
-  const genreNames = room.filters.genres
-    .map((id) => genres[room.filters.mediaType].find((g) => g.id === id)?.name)
-    .filter(Boolean)
-  const summary = [
-    room.filters.mediaType === 'tv' ? 'TV shows' : 'Movies',
-    genreNames.length ? genreNames.join(', ') : 'any genre',
-    room.filters.recent ? 'new releases' : '',
-    room.filters.source === 'lists' ? "from everyone's My List" : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const summary = filtersSummary(room.filters, genres[room.filters.mediaType])
   const votedCount = room.players.filter((p) => p.voted).length
   const winner = room.candidates.find((c) => c.id === room.winnerId)
   const listsRoom = room.filters.source === 'lists'
@@ -378,15 +369,23 @@ export default function Room() {
       ) : winner ? (
         <div className="flex flex-col gap-6">
           <PickResult film={asFilm(winner)}>
-            <div className="mt-2 flex flex-col gap-1.5 text-sm mobile:items-center">
-              {[...room.candidates]
-                .sort((a, b) => (room.votesByFilm?.[b.id] ?? 0) - (room.votesByFilm?.[a.id] ?? 0))
+            <div className="mt-2 flex flex-col gap-2 text-sm mobile:items-center">
+              {room.candidates
+                .filter((c) => room.votersByFilm?.[c.id])
+                .sort((a, b) => room.votersByFilm![b.id].length - room.votersByFilm![a.id].length)
                 .map((c) => (
-                  <div key={c.id} className={`flex items-center gap-2 ${c.id === winner.id ? 'font-semibold text-white' : 'text-white/55'}`}>
-                    <span className="w-14 shrink-0 text-right mobile:text-left">
-                      {room.votesByFilm?.[c.id] ?? 0} vote{(room.votesByFilm?.[c.id] ?? 0) === 1 ? '' : 's'}
-                    </span>
-                    <span className="line-clamp-1">{c.title}</span>
+                  <div key={c.id} className="flex flex-wrap items-center gap-1.5 mobile:justify-center">
+                    <span className={`mr-1 ${c.id === winner.id ? 'font-semibold text-white' : 'text-white/60'}`}>{c.title}</span>
+                    {room.votersByFilm![c.id].map((name, i) => (
+                      <span
+                        key={i}
+                        className={`rounded-full px-2.5 py-0.5 text-xs ring-1 ${
+                          name === 'You' ? 'bg-indigo-700/30 text-indigo-100 ring-indigo-400/40' : 'bg-white/[0.06] text-white/75 ring-white/10'
+                        }`}
+                      >
+                        {name}
+                      </span>
+                    ))}
                   </div>
                 ))}
             </div>

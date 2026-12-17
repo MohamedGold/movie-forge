@@ -24,7 +24,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
       <TrailerModal src={trailer} onHide={() => setTrailer('')} />
       <Link
         href={`/${film.mediaType}/${film.id}`}
-        className="aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-40"
+        className="aspect-[2/3] w-40 shrink-0 self-start overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"
       >
         <Image src={tmdbImageSrc(film.posterPath, 'w342')} alt={film.title} />
       </Link>

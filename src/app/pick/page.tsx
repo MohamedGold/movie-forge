@@ -6,6 +6,7 @@ import Filters from '@/components/pick/Filters'
 import PickResult from '@/components/pick/PickResult'
 import { playerId, savedName, saveName } from '@/components/pick/player'
 import Reel from '@/components/pick/Reel'
+import YourRooms from '@/components/pick/YourRooms'
 import { Film } from '@/interfaces'
 import { useMyList } from '@/myList'
 import { signIn, useSession } from 'next-auth/react'
@@ -122,6 +123,7 @@ export default function Pick() {
               <span className="text-xs text-white/70">Send a link, vote, see who wins</span>
             </button>
           </div>
+          <YourRooms />
         </>
       )}
 

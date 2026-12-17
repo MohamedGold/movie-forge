@@ -2,9 +2,22 @@ import { getServerSession } from 'next-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import { MediaType } from '@/types'
-import { cleanId, cleanName, newCode, rooms, view, RoomDoc } from '@/lib/rooms'
+import { cleanId, cleanName, newCode, roomCard, rooms, view, RoomDoc } from '@/lib/rooms'
 
 export const dynamic = 'force-dynamic'
+
+// The rooms this browser's player is in, newest first (they expire after a day anyway)
+export async function GET(req: NextRequest) {
+  const me = cleanId(req.nextUrl.searchParams.get('me'))
+  if (!me) return NextResponse.json({ rooms: [] })
+  try {
+    const found = await (await rooms()).find({ 'players.id': me }).sort({ expiresAt: -1 }).limit(10).toArray()
+    return NextResponse.json({ rooms: found.map((r) => roomCard(r, me)) })
+  } catch (e) {
+    console.error(e)
+    return NextResponse.json({ error: 'Could not reach the database' }, { status: 503 })
+  }
+}
 
 // Create a room; the creator joins as host
 export async function POST(req: NextRequest) {

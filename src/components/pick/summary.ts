@@ -1,0 +1,18 @@
+import type { PickFilters } from '@/api/tmdb-api'
+import type { Genre } from '@/interfaces'
+
+// "TV shows · Action, Comedy · new releases": what a room is picking from
+export const filtersSummary = (f: PickFilters, genres: Genre[]) =>
+  [
+    f.mediaType === 'tv' ? 'TV shows' : 'Movies',
+    f.genres.length
+      ? f.genres
+          .map((id) => genres.find((g) => g.id === id)?.name)
+          .filter(Boolean)
+          .join(', ')
+      : 'any genre',
+    f.recent ? 'new releases' : '',
+    f.source === 'lists' ? "from everyone's My List" : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
