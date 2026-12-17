@@ -197,7 +197,7 @@ export default function Film(props: Props) {
               <button
                 type="button"
                 onClick={() => playTrailer(trailers[0].key)}
-                className="flex items-center gap-2 rounded-full bg-indigo-700/90 px-5 py-2 text-sm font-semibold backdrop-blur-sm shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-600"
+                className="flex items-center gap-2 rounded-full bg-indigo-800/90 px-5 py-2 text-sm font-semibold backdrop-blur-sm shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-700"
               >
                 <MdPlayArrow size={20} />
                 Play Trailer
@@ -242,7 +242,7 @@ export default function Film(props: Props) {
       <Section
         className="mobile:text-center"
         title="Trailers"
-        hidden={trailers.length === 0}
+        hidden={trailers.length < 2} // a single trailer is already behind Play Trailer
       >
         <Slider
           sliderKey={`trailer-slider-${id}`}
@@ -251,10 +251,7 @@ export default function Film(props: Props) {
         >
           {
             trailers.map((trailer, i) => (
-              <div
-                key={i}
-                className={trailers.length === 1 ? 'mx-auto max-w-[520px]' : ''}
-              >
+              <div key={i}>
                 <Card
                   onClick={() => playTrailer(trailer.key)}
                   key={i}

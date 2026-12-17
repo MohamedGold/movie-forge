@@ -268,7 +268,7 @@ export default function Catalog(props: Props) {
           aria-current={currentPage === i ? 'page' : undefined}
           className={
             currentPage === i
-              ? `${PAGE_BTN} !bg-indigo-600 !text-white !ring-indigo-400/40 shadow-lg shadow-indigo-950/50`
+              ? `${PAGE_BTN} !bg-indigo-700 !text-white !ring-indigo-400/40 shadow-lg shadow-indigo-950/50`
               : PAGE_BTN
           }
           onClick={() => handlePageChange(i)}
@@ -340,7 +340,7 @@ export default function Catalog(props: Props) {
                   onClick={() => handleGenreSelect(genre.id)}
                   className={`px-4 py-2 rounded-lg transition ${
                     temporarySelectedGenres.includes(String(genre.id))
-                      ? 'bg-indigo-600/40 text-white ring-1 ring-indigo-400/60'
+                      ? 'bg-indigo-700/40 text-white ring-1 ring-indigo-400/60'
                       : 'bg-white/[0.05] ring-1 ring-white/10 hover:bg-white/10'
                   }`}
                 >
@@ -368,7 +368,7 @@ export default function Catalog(props: Props) {
                 Cancel
               </button>
               <button
-                className="h-10 rounded-full bg-indigo-600 px-6 text-sm font-semibold shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-500"
+                className="h-10 rounded-full bg-indigo-700 px-6 text-sm font-semibold shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-600"
                 onClick={() => applyGenres(temporarySelectedGenres)}
               >
                 Find

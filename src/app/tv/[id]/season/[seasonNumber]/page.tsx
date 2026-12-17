@@ -74,7 +74,7 @@ export default function Season() {
               ></Image>
               <div className="flex min-w-0 flex-1 flex-col gap-2 py-1">
                 <div className="flex items-start gap-3">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-500/20 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-600/20 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30">
                     {episode.episodeNumber}
                   </span>
                   <p className="pt-1 text-lg font-semibold leading-snug">{episode.title}</p>

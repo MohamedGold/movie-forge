@@ -26,10 +26,10 @@ mobile:px-4
 
 const MENU_CLASS_ACTIVE = `
 text-white
-bg-indigo-500/20
+bg-indigo-600/20
 ring-1
 ring-indigo-400/30
-hover:bg-indigo-500/25
+hover:bg-indigo-600/25
 `
 
 const DROP_ITEM = 'block rounded-lg px-3 py-2 text-sm text-white/75 transition hover:bg-white/10 hover:text-white'
@@ -109,7 +109,7 @@ const getMenuClass = (path: string) => {
         <div className="flex items-center gap-6">
           {/* brand */}
           <h1 className="shrink-0 text-2xl mobile:text-lg font-bold tracking-tight">
-            <Link href={'/'}>Movie<span className="text-indigo-500">Forge</span></Link>
+            <Link href={'/'}>Movie<span className="text-indigo-600">Forge</span></Link>
           </h1>
           {/* menu */}
           <div className="relative flex items-center gap-1 mobile:fixed mobile:bottom-0 mobile:left-0 mobile:right-0 mobile:justify-center mobile:gap-4 mobile:border-t mobile:border-white/[0.06] mobile:bg-header/90 mobile:py-2.5 mobile:backdrop-blur-xl vs:fixed vs:bottom-0 vs:left-0 vs:right-0 vs:justify-center vs:gap-8 vs:border-t vs:border-white/[0.06] vs:bg-header/90 vs:py-2.5 vs:backdrop-blur-xl">

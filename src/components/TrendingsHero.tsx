@@ -38,22 +38,22 @@ export default function TrendingsHero(props: Props) {
         />
         {/* darker toward the bottom-left so the text reads on bright posters */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
+        {/* soft dark layer on the text side so the copy reads on bright images */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/30 to-transparent mobile:from-black/55 mobile:via-black/40 vs:via-black/40"></div>
       </div>
       {/* text */}
       <div className="flex flex-col gap-3 mobile:gap-2 items-start relative z-10 ml-[70px] 2xl:ml-[90px] mr-6 max-w-[50%] vs:ml-6 vs:max-w-[85%] mobile:ml-5 mobile:max-w-[90%]">
-        {/* one line: type tag · year · rating */}
-        <div className="flex items-center gap-2 text-sm font-medium text-white">
-          <span className="rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ring-1 ring-white/10 backdrop-blur-md">
-            {props.film.mediaType === 'tv' ? 'TV Show' : 'Movie'}
-          </span>
-          {props.film.releaseDate && (
-            <span className="rounded-md bg-black/45 px-2 py-0.5 ring-1 ring-white/10 backdrop-blur-md">
-              {new Date(props.film.releaseDate).getFullYear()}
+        {/* "Movie: 2026" as text, the rating as the one highlighted badge */}
+        <div className="flex items-center gap-3 [text-shadow:0_1px_3px_rgb(0_0_0/0.9),0_0_14px_rgb(0_0_0/0.7)]">
+          <span className="text-base font-semibold text-white">
+            {props.film.mediaType === 'tv' ? 'TV' : 'Movie'}:{' '}
+            <span className="font-semibold text-white">
+              {props.film.releaseDate ? new Date(props.film.releaseDate).getFullYear() : 'N/A'}
             </span>
-          )}
+          </span>
           {!!props.film.rating && (
-            <span className="flex items-center gap-1 rounded-md bg-black/45 px-2 py-0.5 font-semibold ring-1 ring-white/10 backdrop-blur-md">
-              <MdStar size={15} className="text-amber-400" />
+            <span className="flex items-center gap-1 text-base font-semibold text-white">
+              <MdStar size={18} className="text-amber-400" />
               {props.film.rating.toFixed(1)}
             </span>
           )}
@@ -78,7 +78,7 @@ export default function TrendingsHero(props: Props) {
         </p>
         {props.onPlayTrailer && (
           <button
-            className="mt-2 flex items-center gap-2 rounded-full bg-indigo-700/90 px-5 py-2 text-sm font-semibold backdrop-blur-sm text-white shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-600"
+            className="mt-2 flex items-center gap-2 rounded-full bg-indigo-800/90 px-5 py-2 text-sm font-semibold backdrop-blur-sm text-white shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-300/20 transition hover:bg-indigo-700"
             onClick={(e) => {
               e.stopPropagation() // play here, don't open the movie page
               props.onPlayTrailer?.()
