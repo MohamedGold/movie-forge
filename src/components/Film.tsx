@@ -27,6 +27,7 @@ import { useGlobalContext } from '@/app/RootLayout'
 import Loading from './Loading'
 import TrailerModal from './TrailerModal'
 import MyListButton from './MyListButton'
+import WhereToWatch from './WhereToWatch'
 
 interface Props {
   mediaType: MediaType
@@ -219,6 +220,7 @@ export default function Film(props: Props) {
             )}
             <MyListButton film={film} variant="full" />
           </div>
+          <WhereToWatch mediaType={film.mediaType} id={film.id} />
         </div>
       </Section>
 
