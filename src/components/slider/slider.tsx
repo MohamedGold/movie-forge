@@ -40,13 +40,13 @@ export default function Slider(props: Props) {
       slidesPerGroup: 2,
       // Swiper needs at least slidesPerView + slidesPerGroup slides to loop
       loop: slides.length >= 10,
+      // no empty slides when the count isn't a multiple of the row (20 titles, 6 a row): the loop just wraps
+      loopAddBlankSlides: false,
       breakpoints: {
         481: { slidesPerView: 3, slidesPerGroup: 3 },
         768: { slidesPerView: 4, slidesPerGroup: 4 },
         1024: { slidesPerView: 5, slidesPerGroup: 5 },
-        1536: { slidesPerView: 6, slidesPerGroup: 6 },
-        1800: { slidesPerView: 7, slidesPerGroup: 7 },
-        2400: { slidesPerView: 8, slidesPerGroup: 8 },
+        1536: { slidesPerView: 6, slidesPerGroup: 6 }, // the most per row: pages stop widening at 1600px
       },
     }
   }
@@ -62,7 +62,7 @@ export default function Slider(props: Props) {
         ? {
             641: { slidesPerView: 2, slidesPerGroup: 2 },
             1024: { slidesPerView: 3, slidesPerGroup: 3 },
-            1800: { slidesPerView: 4, slidesPerGroup: 4 },
+            1536: { slidesPerView: 4, slidesPerGroup: 4 },
           }
         : undefined,
     }

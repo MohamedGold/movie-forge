@@ -173,7 +173,7 @@ export default function PersonDetails() {
               </div>
             }
           >
-            <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 wide:grid-cols-7 ultra:grid-cols-8">
+            <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
               {films.map((film) => (
                 <Card
                   key={film.id}
