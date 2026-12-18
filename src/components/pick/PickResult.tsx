@@ -1,7 +1,8 @@
 'use client'
 import { getDetail, getTrailers } from '@/api/tmdb-api'
 import { Film } from '@/interfaces'
-import { tmdbImageSrc } from '@/utilts'
+import { genreChipClass, tmdbImageSrc } from '@/utilts'
+import { useGlobalContext } from '@/app/RootLayout'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { MdPlayArrow, MdStar } from 'react-icons/md'
@@ -14,6 +15,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
   const [trailer, setTrailer] = useState('')
   const [moreTrailers, setMoreTrailers] = useState<string[]>([])
   const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
+  const { genres } = useGlobalContext()
   // the full record carries TMDB's Arabic summary: Arabic titles show it, others can switch to it
   const [detail, setDetail] = useState<Film | null>(null)
   const [arabic, setArabic] = useState(false)
@@ -58,6 +60,15 @@ export default function PickResult({ film, children }: { film: Film; children?: 
             </span>
           )}
         </div>
+        {/* what kind of title it is, without opening it */}
+        {!!(detail?.genreIds ?? film.genreIds)?.length && (
+          <ul className="-mt-1 flex flex-wrap gap-2 mobile:justify-center">
+            {(detail?.genreIds ?? film.genreIds).map((id) => {
+              const name = genres[film.mediaType]?.find((g) => g.id === id)?.name
+              return name && <li key={id} className={`${genreChipClass(id)} text-xs`}>{name}</li>
+            })}
+          </ul>
+        )}
         {description && (
           <p dir="auto" className="line-clamp-4 text-sm text-white/70">
             {description}
