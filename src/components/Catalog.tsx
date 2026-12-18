@@ -1,7 +1,7 @@
 
 // catalog.tsx
 'use client'
-import { MdTune } from 'react-icons/md'
+import { MdClose, MdTune } from 'react-icons/md'
 import { Film, Genre } from '@/interfaces'
 import { MediaType } from '@/types'
 import { useEffect, useState, useRef } from 'react'
@@ -415,7 +415,7 @@ export default function Catalog(props: Props) {
       {/* Filter Modal Popup */}
       {isFilterOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center overscroll-contain bg-black/60 backdrop-blur-sm"
           // the wheel anywhere outside the box scrolls the box
           onWheel={(e) => {
             if (!modalRef.current?.contains(e.target as Node)) modalRef.current?.scrollBy({ top: e.deltaY })
@@ -423,8 +423,17 @@ export default function Catalog(props: Props) {
         >
           <div
             ref={modalRef}
-            className="mt-10 max-h-[85vh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] overflow-y-auto overscroll-contain rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
+            className="max-h-[85dvh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] overflow-y-auto overscroll-contain rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
           >
+            {/* stays at the top corner while the box scrolls */}
+            <button
+              type="button"
+              aria-label="Close filters"
+              onClick={() => setIsFilterOpen(false)}
+              className="sticky top-0 z-10 float-right -mr-2 -mt-2 grid size-9 place-items-center rounded-full bg-white/10 text-white/80 ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-white/20 hover:text-white"
+            >
+              <MdClose size={20} />
+            </button>
             <h2 className="mb-3 text-lg font-bold">Type</h2>
             <div className="mb-6 flex flex-wrap gap-2">
               {[false, true].map((on) => (
