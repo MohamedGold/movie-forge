@@ -207,6 +207,19 @@ export default function Catalog(props: Props) {
     }
   }, [isFilterOpen])
 
+  // while the filter box is open the page behind it stays put
+  useEffect(() => {
+    if (!isFilterOpen) return
+    const html = document.documentElement
+    const gap = window.innerWidth - html.clientWidth // keep the layout from shifting when the scrollbar goes
+    html.style.overflow = 'hidden'
+    html.style.paddingRight = `${gap}px`
+    return () => {
+      html.style.overflow = ''
+      html.style.paddingRight = ''
+    }
+  }, [isFilterOpen])
+
   useEffect(() => {
     if (isInitialized) {
       fetch(true)
@@ -401,10 +414,16 @@ export default function Catalog(props: Props) {
 
       {/* Filter Modal Popup */}
       {isFilterOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/60 backdrop-blur-sm"
+          // the wheel anywhere outside the box scrolls the box
+          onWheel={(e) => {
+            if (!modalRef.current?.contains(e.target as Node)) modalRef.current?.scrollBy({ top: e.deltaY })
+          }}
+        >
           <div
             ref={modalRef}
-            className="mt-10 max-h-[85vh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] overflow-y-auto rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
+            className="mt-10 max-h-[85vh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] overflow-y-auto overscroll-contain rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
           >
             <h2 className="mb-3 text-lg font-bold">Type</h2>
             <div className="mb-6 flex flex-wrap gap-2">
