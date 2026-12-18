@@ -70,6 +70,7 @@ export interface Trailer {
 export interface Genre {
   id: number
   name: string
+  seriesOnly?: boolean // TMDB's own series genre: names a series' genre, not offered as a filter
 }
 
 

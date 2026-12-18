@@ -84,12 +84,29 @@ export const ANIME = -1
 const ANIMATION = 16
 const ANIME_KEYWORD = 210024
 
+// Series are filtered by the movie genres too. TMDB's series genres merge some (Action & Adventure)
+// and lack others (Horror, Thriller, Romance, History, Music): those go by the tag people put on the series.
+const TV_GENRE: Record<number, number> = { 28: 10759, 12: 10759, 14: 10765, 878: 10765, 10752: 10768 }
+const TV_KEYWORD: Record<number, number> = { 27: 315058, 53: 316362, 10749: 9840, 36: 15126, 10402: 4344 }
+const TV_MOVIE = 10770
+
+// Genre ids (movie ids, Animation for anime) as TMDB discover params: every genre must match.
 // Anime: Animation + the anime keyword. Plain Animation leaves anime out.
-const animeParams = (genres: string, anime?: boolean): Record<string, string | number> => {
-  const ids = genres ? genres.split(',') : []
-  if (anime) return { with_genres: Array.from(new Set([...ids, String(ANIMATION)])).join(','), with_keywords: ANIME_KEYWORD }
-  return { ...(genres && { with_genres: genres }), ...(ids.includes(String(ANIMATION)) && { without_keywords: ANIME_KEYWORD }) }
+const genreParams = (mediaType: MediaType, ids: number[], anime?: boolean): Record<string, string | number> => {
+  const tagged = (id: number) => mediaType === 'tv' && id in TV_KEYWORD
+  const genres = new Set(ids.filter((id) => !tagged(id)).map((id) => (mediaType === 'tv' ? TV_GENRE[id] ?? id : id)))
+  const keywords = ids.filter(tagged).map((id) => TV_KEYWORD[id])
+  if (anime) {
+    genres.add(ANIMATION)
+    keywords.push(ANIME_KEYWORD)
+  }
+  return {
+    ...(genres.size && { with_genres: Array.from(genres).join(',') }),
+    ...(keywords.length && { with_keywords: keywords.join(',') }),
+    ...(!anime && genres.has(ANIMATION) && { without_keywords: ANIME_KEYWORD }),
+  }
 }
+const idsOf = (genres?: string) => (genres ? genres.split(',').map(Number) : [])
 
 export const getTopRated = async (
   mediaType: MediaType,
@@ -117,7 +134,7 @@ export const getTopRated = async (
     if (genreId || country || anime || Object.keys(span).length) {
       Object.assign(params, span)
       // Apply the genre filter with proper sorting for top-rated
-      Object.assign(params, animeParams(genreId ?? '', anime))
+      Object.assign(params, genreParams(mediaType, idsOf(genreId), anime))
       params.sort_by = 'vote_average.desc' // Sort by vote_average to fetch top-rated results
       // a threshold so the results are actually "top-rated"; smaller film industries get far fewer votes
       params['vote_count.gte'] = country || anime ? 30 : 200
@@ -308,16 +325,14 @@ export const getGenres = async (mediaType: MediaType): Promise<Genre[]> => {
       }>
     >(`/genre/${mediaType}/list`)
 
-    const genreMapping: { [key: string]: string } = {
-      Action: 'Action & Adventure',
-      'Science Fiction': 'Sci-Fi & Fantasy',
-    }
-
     if (mediaType === 'tv') {
-      return data.genres.map((genre) => ({
-        ...genre,
-        name: genreMapping[genre.name] || genre.name,
-      }))
+      // filters offer the movie list (see TV_GENRE); TMDB's own series genres stay to name a series' genres
+      const { data: movie } = await axiosClient.get<{ genres: Genre[] }>('/genre/movie/list')
+      const offered = movie.genres.filter((g) => g.id !== TV_MOVIE)
+      return [
+        ...offered,
+        ...data.genres.filter((g) => !offered.some((o) => o.id === g.id)).map((g) => ({ ...g, seriesOnly: true })),
+      ]
     }
 
     return data.genres
@@ -548,7 +563,7 @@ export const discover = async (
     >(`/discover/${mediaType}`, {
       params: {
         page,
-        ...animeParams(genreId ?? '', anime),
+        ...genreParams(mediaType, idsOf(genreId), anime),
         ...countryParams(country),
         ...releaseParams(mediaType, release),
       },
@@ -650,15 +665,45 @@ const inWindow = (date: string | undefined, w: { recent?: boolean; yearFrom?: nu
     : (!w.yearFrom || year >= w.yearFrom) && (!w.yearTo || year <= w.yearTo)
 }
 
-// Does a saved title fit the filters? Used when picking from My List
+// Does a saved title fit the filters? Used when picking from My List.
+// keywords: a series' tags, fetched by withSeriesTags; until then a tag genre (Horror…) counts as a maybe
 export const matchesFilters = (
-  f: Pick<Film, 'mediaType' | 'genreIds' | 'releaseDate'>,
+  f: Pick<Film, 'mediaType' | 'genreIds' | 'releaseDate'> & { keywords?: number[] },
   filters: PickFilters
 ) =>
   f.mediaType === filters.mediaType &&
   // shortcut: saved titles carry no keywords, so in My List Anime matches any animation
-  filters.genres.every((g) => f.genreIds?.includes(g === ANIME ? ANIMATION : g)) &&
+  filters.genres.every((g) =>
+    g === ANIME
+      ? f.genreIds?.includes(ANIMATION)
+      : f.mediaType === 'tv' && g in TV_KEYWORD
+      ? !f.keywords || f.keywords.includes(TV_KEYWORD[g])
+      : f.genreIds?.includes(f.mediaType === 'tv' ? TV_GENRE[g] ?? g : g)
+  ) &&
   inWindow(f.releaseDate, filters)
+
+// a room's lobby asks every couple of seconds: each series' tags are fetched once
+const seriesTags = new Map<number, Promise<number[] | undefined>>()
+
+// Saved series with their tags, when the filters ask for a tag genre (Horror…); others as they are
+export const withSeriesTags = async <T extends Pick<Film, 'id' | 'mediaType'>>(items: T[], filters: PickFilters) => {
+  if (filters.mediaType !== 'tv' || !filters.genres.some((g) => g in TV_KEYWORD)) return items
+  return Promise.all(
+    items.map(async (item) => {
+      if (item.mediaType !== 'tv') return item
+      if (!seriesTags.has(item.id)) {
+        seriesTags.set(
+          item.id,
+          axiosClient
+            .get<{ results: { id: number }[] }>(`/tv/${item.id}/keywords`)
+            .then(({ data }) => data.results.map((k) => k.id))
+            .catch(() => (seriesTags.delete(item.id), undefined)) // a failed fetch is tried again next time
+        )
+      }
+      return { ...item, keywords: await seriesTags.get(item.id) }
+    })
+  )
+}
 
 // Well-rated titles that match the filters, from a random results page, shuffled.
 // Used by Pick for Me: the solo reel in the browser and the friends room on the server.
@@ -676,11 +721,7 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     params[f.mediaType === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = new Date().toISOString().slice(0, 10)
   }
   // every chosen genre, not any of them: Animation + Crime + Drama means all three
-  const anime = f.genres.includes(ANIME)
-  const genres = Array.from(new Set(f.genres.map((g) => (g === ANIME ? ANIMATION : g))))
-  if (genres.length) params.with_genres = genres.join(',')
-  if (anime) params.with_keywords = ANIME_KEYWORD
-  else if (genres.includes(ANIMATION)) params.without_keywords = ANIME_KEYWORD // Animation = not anime
+  Object.assign(params, genreParams(f.mediaType, f.genres.filter((g) => g !== ANIME), f.genres.includes(ANIME)))
   if (f.mediaType === 'tv') params.without_genres = NOT_ACTING_GENRES.join(',')
   // a year span ending in the future still leaves out what hasn't come out (country picks set "today")
   const span = releaseParams(f.mediaType, f)

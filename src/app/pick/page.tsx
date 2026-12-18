@@ -1,5 +1,5 @@
 'use client'
-import { matchesFilters, pickCandidates, PickFilters } from '@/api/tmdb-api'
+import { matchesFilters, pickCandidates, PickFilters, withSeriesTags } from '@/api/tmdb-api'
 import Container from '@/components/Container'
 import Loading from '@/components/Loading'
 import Filters from '@/components/pick/Filters'
@@ -46,7 +46,7 @@ export default function Pick() {
     if (needsSignIn) return setStep('signin')
     if (fromLists && listStatus === 'loading') return setError('Still loading your list. Try again in a second.')
     if (fromLists) {
-      const mine = list.filter((f) => matchesFilters(f, filters))
+      const mine = (await withSeriesTags(list, filters)).filter((f) => matchesFilters(f, filters))
       if (!mine.length) {
         setError(
           list.length

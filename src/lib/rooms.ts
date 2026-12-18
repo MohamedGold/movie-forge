@@ -1,5 +1,5 @@
 import { Film } from '@/interfaces'
-import { matchesFilters, pickCandidates, PickFilters } from '@/api/tmdb-api'
+import { matchesFilters, pickCandidates, PickFilters, withSeriesTags } from '@/api/tmdb-api'
 import { countryName } from '@/countries'
 import { getDb } from './mongodb'
 
@@ -132,9 +132,16 @@ const fittingLists = async (room: RoomDoc) => {
     .collection<{ _id: string; items: RoomFilm[] }>('lists')
     .find({ _id: { $in: withAccount.map((p) => p.email!) } })
     .toArray()
-  return withAccount.map(
-    (p) =>
-      [p, (docs.find((d) => d._id === p.email)?.items ?? []).filter((i) => matchesFilters(i, room.filters))] as const
+  return Promise.all(
+    withAccount.map(
+      async (p) =>
+        [
+          p,
+          (await withSeriesTags(docs.find((d) => d._id === p.email)?.items ?? [], room.filters)).filter((i) =>
+            matchesFilters(i, room.filters)
+          ),
+        ] as const
+    )
   )
 }
 

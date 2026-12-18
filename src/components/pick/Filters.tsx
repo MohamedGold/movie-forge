@@ -5,7 +5,6 @@ import { ANIME, PickFilters } from '@/api/tmdb-api'
 import { useGlobalContext } from '@/app/RootLayout'
 
 // talk, news and reality shows aren't something you pick for a movie night
-const HIDDEN_GENRES = [10763, 10764, 10767]
 
 const pill = (on: boolean) =>
   `rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition ${
@@ -28,7 +27,7 @@ export default function Filters({
   const anime = value.genres.includes(ANIME)
   const kind = anime ? 'anime' : value.mediaType
   const chosen = value.genres.filter((g) => g !== ANIME)
-  const list = genres[value.mediaType].filter((g) => !HIDDEN_GENRES.includes(g.id) && !(anime && g.id === 16))
+  const list = genres[value.mediaType].filter((g) => !g.seriesOnly && !(anime && g.id === 16))
   const toggleGenre = (id: number) =>
     onChange({
       ...value,

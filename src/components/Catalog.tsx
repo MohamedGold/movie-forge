@@ -427,12 +427,13 @@ export default function Catalog(props: Props) {
               ))}
             </div>
             <h2 className="text-lg font-bold mb-4">Select Genres</h2>
-            <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 overflow-y-auto gap-3 mt-2 mb-4">
-              {genres.filter((g) => !(tempAnime && g.id === 16)).map((genre) => (
+            {/* p-1: room for the chosen genre's ring, which the scroll box would clip */}
+            <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 overflow-y-auto gap-3 mt-1 mb-4 p-1">
+              {genres.filter((g) => !g.seriesOnly && !(tempAnime && g.id === 16)).map((genre) => (
                 <button
                   key={String(genre.id)}
                   onClick={() => handleGenreSelect(genre.id)}
-                  className={`px-4 py-2 rounded-lg transition ${
+                  className={`px-3 py-2.5 rounded-lg transition ${
                     temporarySelectedGenres.includes(String(genre.id))
                       ? 'bg-indigo-700/40 text-white ring-1 ring-indigo-400/60'
                       : 'bg-white/[0.05] ring-1 ring-white/10 hover:bg-white/10'
