@@ -18,9 +18,12 @@ export default function MyListButton({ film, variant = 'icon' }: Props) {
     return (
       <button
         type="button"
-        onClick={() => toggle(film)}
+        onClick={(e) => {
+          e.stopPropagation() // on the home hero a click elsewhere opens the movie
+          toggle(film)
+        }}
         aria-pressed={saved}
-        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${
+        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 backdrop-blur-sm transition ${
           saved
             ? 'bg-rose-500/20 text-rose-100 ring-rose-400/60 hover:bg-rose-500/30'
             : 'bg-white/10 text-white ring-white/30 hover:bg-white/20'
