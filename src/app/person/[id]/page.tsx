@@ -45,16 +45,33 @@ export default function PersonDetails() {
   // undefined = loading, null = failed
   const [person, setPerson] = useState<Person | null | undefined>(undefined)
   const [showFullBio, setShowFullBio] = useState(false)
+  // Each person's page stays as it was left (sort, scroll) until the tab closes: back, refresh or a new visit.
+  // sessionStorage belongs to the tab, so a new tab starts at the top again.
+  const key = `person-${id}`
   const [order, setOrder] = useState<Record<'movie' | 'tv', Order>>({ movie: 'newest', tv: 'newest' })
 
   const load = async () => {
     setPerson(undefined)
-    setPerson(await getPerson(parseInt(id)))
+    const found = await getPerson(parseInt(id))
+    if (found) sessionStorage.setItem(key, JSON.stringify(found))
+    setPerson(found)
   }
 
   useEffect(() => {
-    load()
+    setOrder(JSON.parse(sessionStorage.getItem(`${key}-order`) ?? 'null') ?? { movie: 'newest', tv: 'newest' })
+    const saved = sessionStorage.getItem(key)
+    if (saved) setPerson(JSON.parse(saved)) // no refetch, no spinner: the scroll can go straight back
+    else load()
   }, [id])
+
+  // go back to where the page was once the titles are on screen, and keep track of it
+  useEffect(() => {
+    if (!person) return
+    window.scrollTo(0, Number(sessionStorage.getItem(`${key}-scroll`)) || 0)
+    const save = () => sessionStorage.setItem(`${key}-scroll`, String(window.scrollY))
+    window.addEventListener('scroll', save, { passive: true })
+    return () => window.removeEventListener('scroll', save)
+  }, [person])
 
   if (person === undefined) {
     return (
@@ -140,7 +157,11 @@ export default function PersonDetails() {
                 {ORDERS.map(([value, label]) => (
                   <button
                     key={value}
-                    onClick={() => setOrder((o) => ({ ...o, [type]: value }))}
+                    onClick={() => {
+                      const next = { ...order, [type]: value }
+                      setOrder(next)
+                      sessionStorage.setItem(`${key}-order`, JSON.stringify(next))
+                    }}
                     className={`rounded-full px-3 py-1 text-xs font-medium transition mobile:px-2 mobile:text-[11px] ${
                       order[type] === value ? 'bg-indigo-700 text-white' : 'text-white/65 hover:text-white'
                     }`}

@@ -14,6 +14,8 @@ const pill = (on: boolean) =>
       : 'bg-white/[0.05] text-white/75 ring-white/10 hover:bg-white/[0.1] hover:text-white'
   }`
 
+const HEADING = 'text-center text-base font-bold uppercase tracking-widest text-indigo-100 mobile:text-sm'
+
 export default function Filters({
   value,
   onChange,
@@ -81,43 +83,49 @@ export default function Filters({
         </p>
       </div>
 
-      <div className="flex max-w-3xl flex-col items-center gap-3">
-        <p className="text-sm text-white/60">Pick genres, or leave it on Any</p>
-        <div className="flex flex-wrap justify-center gap-2">
-          <button className={pill(!chosen.length)} onClick={() => onChange({ ...value, genres: anime ? [ANIME] : [] })}>
-            Any
-          </button>
-          {list.map((g) => (
-            <button key={g.id} className={pill(value.genres.includes(g.id))} onClick={() => toggleGenre(g.id)}>
-              {g.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* My List titles don't carry a country, so this only narrows Discover */}
-      {value.source !== 'lists' && !anime && (
-        <div className="flex max-w-3xl flex-col items-center gap-3">
-          <p className="text-sm text-white/60">Country</p>
+      {/* one panel, a row per filter: heading on top, choices lined up from the left */}
+      <div className="w-full max-w-3xl divide-y divide-white/[0.07] rounded-2xl bg-white/[0.03] ring-1 ring-white/10 mobile:rounded-xl">
+        <section className="flex flex-col gap-3 p-5 mobile:p-4">
+          <div className="flex flex-col items-center gap-0.5">
+            <h3 className={HEADING}>Genres</h3>
+            <span className="text-xs text-white/45">{chosen.length ? `${chosen.length} picked · all must match` : 'Any genre'}</span>
+          </div>
           <div className="flex flex-wrap justify-center gap-2">
-            <button className={pill(!value.country)} onClick={() => onChange({ ...value, country: undefined })}>
+            <button className={pill(!chosen.length)} onClick={() => onChange({ ...value, genres: anime ? [ANIME] : [] })}>
               Any
             </button>
-            {COUNTRIES.map(([code, name]) => (
-              <button key={code} className={pill(value.country === code)} onClick={() => onChange({ ...value, country: code })}>
-                {name}
+            {list.map((g) => (
+              <button key={g.id} className={pill(value.genres.includes(g.id))} onClick={() => toggleGenre(g.id)}>
+                {g.name}
               </button>
             ))}
           </div>
-        </div>
-      )}
+        </section>
 
-      <div className="flex flex-col items-center gap-3">
-        <p className="text-sm text-white/60">Released</p>
-        <ReleaseYears
-          value={value}
-          onChange={(w) => onChange({ ...value, recent: !!w.recent, yearFrom: w.yearFrom, yearTo: w.yearTo })}
-        />
+        {/* My List titles don't carry a country, so this only narrows Discover */}
+        {value.source !== 'lists' && !anime && (
+          <section className="flex flex-col gap-3 p-5 mobile:p-4">
+            <h3 className={HEADING}>Country</h3>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className={pill(!value.country)} onClick={() => onChange({ ...value, country: undefined })}>
+                Any
+              </button>
+              {COUNTRIES.map(([code, name]) => (
+                <button key={code} className={pill(value.country === code)} onClick={() => onChange({ ...value, country: code })}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="flex flex-col gap-3 p-5 mobile:p-4">
+          <h3 className={HEADING}>Released</h3>
+          <ReleaseYears
+            value={value}
+            onChange={(w) => onChange({ ...value, recent: !!w.recent, yearFrom: w.yearFrom, yearTo: w.yearTo })}
+          />
+        </section>
       </div>
     </div>
   )
