@@ -27,7 +27,6 @@ import { useGlobalContext } from '@/app/RootLayout'
 import Loading from './Loading'
 import TrailerModal from './TrailerModal'
 import MyListButton from './MyListButton'
-import WhereToWatch from './WhereToWatch'
 
 interface Props {
   mediaType: MediaType
@@ -197,16 +196,21 @@ export default function Film(props: Props) {
             </div>
           </div>
           {/* Arabic films already show their Arabic summary; others can switch to it when TMDB has one */}
-          <p dir="auto" className="line-clamp-3 opacity-[0.9] mobile:text-center">
-            {arabicSummary && film.descriptionAr ? film.descriptionAr : film.description}
-          </p>
-          {film.descriptionAr && film.descriptionAr !== film.description && (
-            <button
-              onClick={() => setArabicSummary((on) => !on)}
-              className="-mt-1 text-sm font-medium text-indigo-300 transition hover:text-indigo-200 mobile:mx-auto"
-            >
-              {arabicSummary ? 'Read in English' : 'اقرأ بالعربي'}
-            </button>
+          {/* the site's own background color, so the box reads as part of the page */}
+          {(film.description || film.descriptionAr) && (
+          <div className="flex max-w-3xl flex-col gap-2 rounded-xl bg-body/80 px-4 py-3 ring-1 ring-white/[0.06] mobile:mx-auto mobile:items-center">
+            <p dir="auto" className="line-clamp-4 leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgb(0_0_0/0.5)] mobile:text-center">
+              {arabicSummary && film.descriptionAr ? film.descriptionAr : film.description}
+            </p>
+            {film.descriptionAr && film.descriptionAr !== film.description && (
+              <button
+                onClick={() => setArabicSummary((on) => !on)}
+                className="self-start text-sm font-medium text-indigo-300 transition hover:text-indigo-200 mobile:self-center"
+              >
+                {arabicSummary ? 'Read in English' : 'اقرأ بالعربي'}
+              </button>
+            )}
+          </div>
           )}
           <div className="flex flex-wrap items-center gap-2 mobile:mx-auto mobile:justify-center">
             {/* always offered: with no TMDB trailer the modal searches YouTube, or says it isn't out yet */}
@@ -222,7 +226,6 @@ export default function Film(props: Props) {
             )}
             <MyListButton film={film} variant="full" />
           </div>
-          <WhereToWatch mediaType={film.mediaType} id={film.id} />
         </div>
       </Section>
 
