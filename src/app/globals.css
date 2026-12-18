@@ -99,3 +99,8 @@ body::before {
   from { transform: scale(1); opacity: 0.6; }
   to { transform: scale(1.7); opacity: 0; }
 }
+
+/* Arabic letters join up: letter spacing (tracking-*) tears names like كريبتو apart */
+[dir='auto']:dir(rtl) {
+  letter-spacing: normal;
+}

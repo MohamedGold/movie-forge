@@ -8,7 +8,8 @@ export const mergeClassName = (val1: string, val2?: string) => {
 export const formatResult = (obj: any, mediaType?: MediaType): Film => {
   return {
     id: obj.id,
-    title: obj.title || obj.name,
+    // Arabic titles by their own name (كريبتو, not Crypto); TMDB's English names for them are often loose translations
+    title: (obj.original_language === 'ar' && (obj.original_title || obj.original_name)) || obj.title || obj.name,
     description: obj.overview,
     coverPath: obj.backdrop_path,
     posterPath: obj.poster_path || obj.profile_path, // people have a profile photo instead

@@ -1,3 +1,4 @@
+import { countryParams } from '@/countries'
 import { Cast, Episode, Film, Genre, Person, Season, Trailer } from '@/interfaces'
 import { MediaType } from '@/types'
 import { formatResult } from '@/utilts'
@@ -121,7 +122,7 @@ export const getTopRated = async (
       // a threshold so the results are actually "top-rated"; smaller film industries get far fewer votes
       params['vote_count.gte'] = country || anime ? 30 : 200
     }
-    if (country) params.with_origin_country = country
+    Object.assign(params, countryParams(country))
 
     const { data } = await axiosClient.get<{
       results: unknown[]
@@ -275,9 +276,18 @@ export const getDetail = async (
   id: number
 ): Promise<null | Film> => {
   try {
-    const { data } = await axiosClient.get(`/${mediaType}/${id}`)
-
-    return formatResult(data, mediaType)
+    // translations: TMDB's Arabic summary rides along, no second request
+    const { data } = await axiosClient.get(`/${mediaType}/${id}`, { params: { append_to_response: 'translations' } })
+    const film = formatResult(data, mediaType)
+    const arabic: string | undefined = data.translations?.translations
+      ?.filter((t: any) => t.iso_639_1 === 'ar')
+      .map((t: any) => String(t.data?.overview ?? '').trim())
+      .find(Boolean)
+    if (arabic) {
+      film.descriptionAr = arabic
+      if (data.original_language === 'ar') film.description = arabic // Arabic films read in Arabic
+    }
+    return film
   } catch (error) {
     console.error(error)
   }
@@ -390,19 +400,31 @@ export const getTrailers = async (
   return []
 }
 
-export const getRecommendations = async (
-  mediaType: MediaType,
-  id: number
-): Promise<Film[]> => {
+// Titles like this one: same kind (movie or show), same language (Egyptian films for an Egyptian film,
+// anime for an anime) and its genres, all of them first, then any of them. TMDB's own
+// recommendations ignore language, so an Egyptian comedy got American ones.
+export const getRecommendations = async (mediaType: MediaType, id: number): Promise<Film[]> => {
   try {
-    const { data } = await axiosClient.get<
-      any,
-      AxiosResponse<{
-        results: unknown[]
-      }>
-    >(`/${mediaType}/${id}/recommendations`)
-
-    return data.results.map((val) => formatResult(val, mediaType))
+    const { data: d } = await axiosClient.get<any>(`/${mediaType}/${id}`)
+    const lang: string = d.original_language
+    const genres: number[] = (d.genres ?? []).map((g: { id: number }) => g.id)
+    const params: Record<string, string | number> = {
+      sort_by: 'popularity.desc',
+      with_original_language: lang,
+      // few people rate Arabic titles on TMDB; English ones need votes to keep out the obscure
+      'vote_count.gte': lang === 'en' ? 100 : lang === 'ar' ? 0 : 10,
+    }
+    if (lang === 'ar' && d.origin_country?.[0]) params.with_origin_country = d.origin_country[0] // Egyptian, not any Arabic
+    const found: Film[] = []
+    for (const joiner of genres.length ? [',', '|'] : ['']) {
+      const { data } = await axiosClient.get<{ results: unknown[] }>(`/discover/${mediaType}`, {
+        params: { ...params, ...(joiner && { with_genres: genres.join(joiner) }) },
+      })
+      for (const r of data.results.map((val) => formatResult(val, mediaType)))
+        if (r.id !== id && !found.some((f) => f.id === r.id)) found.push(r)
+      if (found.length >= 12) break
+    }
+    return found.slice(0, 20)
   } catch (error) {
     console.error(error)
   }
@@ -470,7 +492,7 @@ export const discover = async (
       params: {
         page,
         ...animeParams(genreId ?? '', anime),
-        with_origin_country: country || undefined,
+        ...countryParams(country),
         ...releaseParams(mediaType, release),
       },
     })
@@ -584,7 +606,7 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     'vote_count.gte': f.mediaType === 'movie' ? 300 : 100,
   }
   if (f.country) {
-    params.with_origin_country = f.country
+    Object.assign(params, countryParams(f.country))
     // a country's own titles: all of them, most popular first; few people rate Egyptian films on TMDB
     params['vote_count.gte'] = 0
     params['vote_average.gte'] = 0

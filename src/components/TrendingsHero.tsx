@@ -70,7 +70,7 @@ export default function TrendingsHero(props: Props) {
           </ul>
         )}
         {/* title */}
-        <p className="text-xl lg:text-2xl 2xl:text-3xl font-semibold line-clamp-1">
+        <p dir="auto" className="text-xl lg:text-2xl 2xl:text-3xl font-semibold line-clamp-1">
           {props.film.title}
         </p>
         <p className="text-sm 2xl:text-base line-clamp-3 mobile:line-clamp-2 text-white/70">

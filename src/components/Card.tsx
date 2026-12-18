@@ -160,7 +160,7 @@ export default function Card(props: Props) {
 
       {/* اسم الفيلم تحت الصورة */}
       <div className="py-1.5 text-center">
-        <p className="line-clamp-1 font-semibold transition-opacity duration-300 group-hover:opacity-80">{props.title}</p>
+        <p dir="auto" className="line-clamp-1 font-semibold transition-opacity duration-300 group-hover:opacity-80">{props.title}</p>
       </div>
     </div>
   )

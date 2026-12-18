@@ -371,7 +371,7 @@ export default function Room() {
                   </button>
                   {/* one line keeps the row even; the whole title shows on hover */}
                   <div className="group relative">
-                    <p className="truncate text-center text-sm font-semibold lg:text-base">{f.title}</p>
+                    <p dir="auto" className="truncate text-center text-sm font-semibold lg:text-base">{f.title}</p>
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 w-max max-w-[16rem] -translate-x-1/2 rounded-lg bg-header px-2.5 py-1.5 text-center text-xs font-medium text-white opacity-0 shadow-xl shadow-black/50 ring-1 ring-white/15 transition group-hover:opacity-100"

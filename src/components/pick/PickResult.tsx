@@ -34,7 +34,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
       </Link>
       <div className="flex min-w-0 flex-col gap-3 mobile:items-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Tonight you&apos;re watching</p>
-        <Link href={`/${film.mediaType}/${film.id}`} className="text-2xl font-bold hover:underline lg:text-3xl">
+        <Link href={`/${film.mediaType}/${film.id}`} dir="auto" className="text-2xl font-bold hover:underline lg:text-3xl">
           {film.title}
         </Link>
         <div className="flex items-center gap-3 text-sm font-medium text-white/85">

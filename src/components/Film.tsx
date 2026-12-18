@@ -45,6 +45,7 @@ export default function Film(props: Props) {
   const [casts, setCasts] = useState<Cast[]>([])
   const [trailers, setTrailers] = useState<Trailer[]>([])
   const [recommendations, setRecommendations] = useState<FilmInterface[]>([])
+  const [arabicSummary, setArabicSummary] = useState(false)
   const globalContext = useGlobalContext()
 
   const saveDataToSession = (key: string, data: any) => {
@@ -61,6 +62,7 @@ export default function Film(props: Props) {
 
   const fetchFilmDetails = async () => {
     setFilm(undefined)
+    setArabicSummary(false)
     const cached = getDataFromSession(cacheKey)
     if (cached) {
       setFilm(cached.film)
@@ -164,7 +166,7 @@ export default function Film(props: Props) {
           className="w-[200px] max-w-[200px] min-w-[200px] min-h-[300px] h-[300px] mobile:mx-auto"
         />
         <div className="px-3 flex flex-col items-start gap-3">
-          <p className="text-2xl lg:text-3xl font-bold tracking-wide line-clamp-1 mobile:line-clamp-2 mobile:text-center [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] mobile:mt-6 mobile:items-center mobile:mx-auto">
+          <p dir="auto" className="text-2xl lg:text-3xl font-bold tracking-wide line-clamp-1 mobile:line-clamp-2 mobile:text-center [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] mobile:mt-6 mobile:items-center mobile:mx-auto">
             {film.title}
           </p>
 
@@ -191,9 +193,18 @@ export default function Film(props: Props) {
               <span>{Math.round(film.views).toLocaleString('en-US')}</span>
             </div>
           </div>
-          <p className="line-clamp-3 opacity-[0.9] mobile:text-center">
-            {film.description}
+          {/* Arabic films already show their Arabic summary; others can switch to it when TMDB has one */}
+          <p dir="auto" className="line-clamp-3 opacity-[0.9] mobile:text-center">
+            {arabicSummary && film.descriptionAr ? film.descriptionAr : film.description}
           </p>
+          {film.descriptionAr && film.descriptionAr !== film.description && (
+            <button
+              onClick={() => setArabicSummary((on) => !on)}
+              className="-mt-1 text-sm font-medium text-indigo-300 transition hover:text-indigo-200 mobile:mx-auto"
+            >
+              {arabicSummary ? 'Read in English' : 'اقرأ بالعربي'}
+            </button>
+          )}
           <div className="flex flex-wrap items-center gap-2 mobile:mx-auto mobile:justify-center">
             {/* always offered: with no TMDB trailer the modal searches YouTube, or says it isn't out yet */}
             {(
@@ -301,10 +312,10 @@ export default function Film(props: Props) {
           }
         </Slider>
       </Section>
-      {/* Recommendations  */}
+      {/* Related titles */}
       <Section
         className="mobile:text-center  "
-        title="Recommendations"
+        title="Related"
         hidden={recommendations.length === 0}
       >
         <Slider sliderKey={`recommendations-slider-${id}`} isMoviesCard={true}>

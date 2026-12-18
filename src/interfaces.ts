@@ -29,6 +29,7 @@ export interface Film {
   mediaType: MediaType
   title: string
   description: string
+  descriptionAr?: string // TMDB's Arabic summary, when someone wrote one (detail page only)
   posterPath: string
   coverPath: string
   genreIds: number[]
