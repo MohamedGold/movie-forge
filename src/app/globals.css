@@ -104,3 +104,9 @@ body::before {
 [dir='auto']:dir(rtl) {
   letter-spacing: normal;
 }
+
+/* scroll areas inside dark boxes: purple thumb, no light track */
+.dark-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: theme('colors.indigo.500') transparent;
+}
