@@ -170,6 +170,42 @@ export const matchScore = (title: string, words: string[]) => {
   ).length
 }
 
+// Arab actors by their Arabic name: TMDB keeps it among the person's other names
+const ARABIC = /[\u0600-\u06FF]/
+const arabicNames = new Map<number, Promise<string | undefined>>()
+const arabicName = (id: number) => {
+  if (!arabicNames.has(id)) {
+    arabicNames.set(
+      id,
+      axiosClient
+        .get<{ also_known_as?: string[] }>(`/person/${id}`)
+        .then(({ data }) => data.also_known_as?.find((n) => ARABIC.test(n))?.trim())
+        .catch(() => undefined)
+    )
+  }
+  return arabicNames.get(id)!
+}
+
+// One spelling of Arabic letters people write either way: أ إ آ ا, ة ه, ى ي, no diacritics
+export const normalizeArabic = (s: string) =>
+  s
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+// The ways a loosely typed Arabic query may be written on TMDB (a few, not every combination)
+const arabicSpellings = (query: string) => {
+  const plain = normalizeArabic(query).split(' ')
+  const endings = plain.map((w) => w.replace(/ه$/, 'ة').replace(/ي$/, 'ى'))
+  const hamza = (words: string[], h: string) =>
+    words.map((w) => (w.startsWith('ا') && !w.startsWith('ال') ? h + w.slice(1) : w)).join(' ')
+  // each base with no hamza, أ or إ: احمد / أحمد, امينه / أمينة
+  return [...new Set([query.trim(), ...[plain, endings].flatMap((w) => [w.join(' '), hamza(w, 'أ'), hamza(w, 'إ')])])]
+}
+
 // TMDB only matches whole words, so "avenger doomsday" finds nothing.
 // Fallback: search each word on its own and rank the merged results by how many words they match.
 const searchByWords = async (words: string[]): Promise<Film[]> => {
@@ -208,19 +244,24 @@ export const search = async (
   films: Film[]
 }> => {
   try {
-    const { data } = await axiosClient.get<
-      any,
-      AxiosResponse<{
-        total_pages: number
-        total_results: number
-        results: unknown[]
-      }>
-    >(`/search/multi`, {
-      params: {
-        query,
-        page,
-      },
-    })
+    // Arabic is typed loosely (احمد for أحمد), and TMDB matches letters exactly: search the spellings too
+    const spellings = ARABIC.test(query) ? arabicSpellings(query) : [query]
+    const pages = await Promise.all(
+      spellings.map((q) =>
+        axiosClient
+          .get<{ total_pages: number; total_results: number; results: any[] }>('/search/multi', { params: { query: q, page } })
+          .then((r) => r.data)
+          .catch(() => ({ total_pages: 0, total_results: 0, results: [] }))
+      )
+    )
+    const seen = new Set<string>()
+    const data = {
+      total_pages: Math.max(...pages.map((d) => d.total_pages)),
+      total_results: Math.max(...pages.map((d) => d.total_results)),
+      results: pages
+        .flatMap((d) => d.results)
+        .filter((r) => !seen.has(`${r.media_type}-${r.id}`) && !!seen.add(`${r.media_type}-${r.id}`)),
+    }
 
     const words = query.trim().split(/\s+/)
     if (data.total_results === 0 && page === 1 && words.length > 1) {
@@ -228,11 +269,25 @@ export const search = async (
       return { totalPages: 1, totalResults: films.length, films }
     }
 
-    return {
-      totalPages: data.total_pages,
-      totalResults: data.total_results,
-      films: data.results.map((val) => formatResult(val)),
+    // people known for Arabic titles show their Arabic name
+    const films = await Promise.all(
+      data.results.map(async (r: any) => {
+        const film = formatResult(r)
+        if (r.media_type === 'person' && r.known_for?.some((k: any) => k.original_language === 'ar')) {
+          film.title = (await arabicName(r.id)) || film.title
+        }
+        return film
+      })
+    )
+    if (ARABIC.test(query)) {
+      // the exact name first, then names holding more of the words typed, then the more popular (spaces ignored: عبد العزيز = عبدالعزيز)
+      const squash = (t: string) => normalizeArabic(t).replace(/ /g, '')
+      const typed = normalizeArabic(query).split(' ')
+      const hits = (f: Film) =>
+        (squash(f.title) === squash(query) ? 100 : 0) + typed.filter((w) => squash(f.title).includes(w)).length
+      films.sort((x, y) => hits(y) - hits(x) || y.views - x.views)
     }
+    return { totalPages: data.total_pages, totalResults: data.total_results, films }
   } catch (error) {
     console.error(error)
   }
@@ -297,7 +352,8 @@ export const getDetail = async (
 
 export const getCasts = async (
   mediaType: MediaType,
-  id: number
+  id: number,
+  arabic = false
 ): Promise<Cast[]> => {
   try {
     const { data } = await axiosClient.get<
@@ -307,13 +363,14 @@ export const getCasts = async (
       }>
     >(`/${mediaType}/${id}/credits`)
 
-    return (
-      data.cast.map((cast) => ({
+    return await Promise.all(
+      (data.cast ?? []).map(async (cast, i) => ({
         id: cast.id,
         characterName: cast.character,
-        name: cast.name,
+        // an Arabic title's cast by their Arabic names (the first 20, so a long cast stays quick)
+        name: (arabic && i < 20 && (await arabicName(cast.id))) || cast.name,
         profilePath: cast.profile_path,
-      })) ?? []
+      }))
     )
   } catch (error) {
     console.error(error)
@@ -536,9 +593,15 @@ export const getPerson = async (id: number): Promise<Person | null> => {
       .sort((a: any, b: any) => b.popularity - a.popularity)
       .map((c: any) => formatResult(c))
 
+    // mostly Arabic work: an Arab actor, so the Arabic name leads
+    const all = data.combined_credits?.cast ?? []
+    const arabicWork = all.filter((c: any) => c.original_language === 'ar').length
+    const nameAr = all.length && arabicWork * 2 >= all.length ? data.also_known_as?.find((n: string) => ARABIC.test(n))?.trim() : undefined
+
     return {
       id: data.id,
-      name: data.name,
+      name: nameAr || data.name,
+      ...(nameAr && { englishName: data.name }),
       biography: data.biography,
       birthday: data.birthday,
       deathday: data.deathday,

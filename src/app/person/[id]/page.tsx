@@ -101,7 +101,8 @@ export default function PersonDetails() {
           className="h-[300px] min-h-[300px] w-[200px] min-w-[200px] max-w-[200px] mobile:mx-auto"
         />
         <div className="flex flex-col items-start gap-3 mobile:mt-6 mobile:items-center mobile:text-center">
-          <h1 className="text-3xl font-semibold tracking-wide">{person.name}</h1>
+          <h1 dir="auto" className="text-3xl font-semibold tracking-wide">{person.name}</h1>
+          {person.englishName && <p className="-mt-1 text-white/60">{person.englishName}</p>}
           {person.knownFor && (
             <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold ring-1 ring-white/25">
               {person.knownFor}

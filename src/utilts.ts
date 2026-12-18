@@ -11,6 +11,7 @@ export const formatResult = (obj: any, mediaType?: MediaType): Film => {
     // Arabic titles by their own name (كريبتو, not Crypto); TMDB's English names for them are often loose translations
     title: (obj.original_language === 'ar' && (obj.original_title || obj.original_name)) || obj.title || obj.name,
     description: obj.overview,
+    originalLanguage: obj.original_language,
     coverPath: obj.backdrop_path,
     posterPath: obj.poster_path || obj.profile_path, // people have a profile photo instead
     genreIds: obj.genre_ids || obj.genres?.map((g: any) => g.id) || [],

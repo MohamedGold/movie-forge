@@ -79,7 +79,7 @@ export default function Film(props: Props) {
     }
 
     const [filmCasts, filmTrailers, filmRecommendations] = await Promise.all([
-      getCasts(filmDetail.mediaType, filmDetail.id),
+      getCasts(filmDetail.mediaType, filmDetail.id, filmDetail.originalLanguage === 'ar'),
       getTrailers(filmDetail.mediaType, filmDetail.id),
       getRecommendations(filmDetail.mediaType, filmDetail.id),
     ])
@@ -246,7 +246,7 @@ export default function Film(props: Props) {
               <p className="opacity-[0.9] text-sm text-center line-clamp-1 px-3">
                 {cast.characterName?.split(' / ')[0]}
               </p>
-              <p className="font-semibold text-center line-clamp-1 px-3">{cast.name}</p>
+              <p dir="auto" className="font-semibold text-center line-clamp-1 px-3">{cast.name}</p>
             </div>
           ))}
         </Slider>

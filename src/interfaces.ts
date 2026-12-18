@@ -30,6 +30,7 @@ export interface Film {
   title: string
   description: string
   descriptionAr?: string // TMDB's Arabic summary, when someone wrote one (detail page only)
+  originalLanguage?: string
   posterPath: string
   coverPath: string
   genreIds: number[]
@@ -44,6 +45,7 @@ export interface Film {
 export interface Person {
   id: number
   name: string
+  englishName?: string // set when name is the Arabic one
   biography: string
   birthday: string | null
   deathday: string | null
