@@ -6,7 +6,7 @@ import { getDb } from './mongodb'
 // A Pick for Me room with friends. Lives in MongoDB; Atlas deletes it a day after it was made.
 // owners: names of the players whose My List it came from (lists rooms only)
 export type RoomFilm = Omit<Film, 'seasons'> & { owners?: string[] }
-export type Player = { id: string; name: string; email?: string } // email stays on the server
+export type Player = { id: string; name: string; email?: string; seen?: Date } // email stays on the server; seen: last poll
 export type RoomDoc = {
   _id: string // the code in the link
   hostId: string
@@ -29,7 +29,8 @@ export type RoomView = {
   myVote: number | null
   filters: PickFilters
   // titles: how many of their My List titles fit the room (lists rooms, before the round starts)
-  players: { name: string; voted: boolean; isHost: boolean; isMe: boolean; titles?: number }[]
+  // here: has this room open right now
+  players: { name: string; voted: boolean; isHost: boolean; isMe: boolean; here: boolean; titles?: number }[]
   status: RoomDoc['status']
   round: number
   candidates: RoomFilm[]
@@ -39,6 +40,8 @@ export type RoomView = {
 }
 
 export const MAX_PLAYERS = 12
+export const SEEN_EVERY_MS = 10_000 // how often a poll stamps the player as here
+const AWAY_AFTER_MS = 25_000
 export const CANDIDATES = 5
 
 export const rooms = async () => {
@@ -96,6 +99,7 @@ export const view = (room: RoomDoc, me: string | null, titles?: Record<string, n
     voted: p.id in room.votes,
     isHost: p.id === room.hostId,
     isMe: p.id === me,
+    here: p.id === me || (!!p.seen && Date.now() - new Date(p.seen).getTime() < AWAY_AFTER_MS),
     titles: titles?.[p.id],
   })),
   status: room.status,

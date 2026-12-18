@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import {
   MAX_PLAYERS,
+  SEEN_EVERY_MS,
   chooseCandidates,
   cleanCode,
   cleanFilters,
@@ -10,7 +11,6 @@ import {
   cleanName,
   rooms,
   tally,
-  view,
   viewWithTitles,
 } from '@/lib/rooms'
 
@@ -19,6 +19,16 @@ export const dynamic = 'force-dynamic'
 type Ctx = { params: { code: string } }
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status })
+
+// Takes a player and their vote out; if everyone left has voted, the round closes
+const removePlayer = async (code: string, id: string) => {
+  const col = await rooms()
+  await col.updateOne({ _id: code }, { $pull: { players: { id } }, $unset: { [`votes.${id}`]: '' } })
+  const now = await col.findOne({ _id: code })
+  if (now?.status === 'voting' && Object.keys(now.votes).length && now.players.every((p) => p.id in now.votes)) {
+    await col.updateOne({ _id: code, status: 'voting', round: now.round }, { $set: { status: 'done', ...tally(now) } })
+  }
+}
 
 // The host deletes the room for everyone
 export async function DELETE(req: NextRequest, { params }: Ctx) {
@@ -39,16 +49,27 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const code = cleanCode(params.code)
   if (!code) return fail('Room not found', 404)
   try {
-    const room = await (await rooms()).findOne({ _id: code })
+    const col = await rooms()
+    const room = await col.findOne({ _id: code })
     if (!room) return fail('Room not found', 404)
-    return NextResponse.json(await viewWithTitles(room, cleanId(req.nextUrl.searchParams.get('me'))))
+    const me = cleanId(req.nextUrl.searchParams.get('me'))
+    // mark me as here; written at most every SEEN_EVERY_MS, not on every poll
+    if (me && room.players.some((p) => p.id === me)) {
+      const now = new Date()
+      await col.updateOne(
+        { _id: code },
+        { $set: { 'players.$[p].seen': now } },
+        { arrayFilters: [{ 'p.id': me, 'p.seen': { $not: { $gte: new Date(now.getTime() - SEEN_EVERY_MS) } } }] }
+      )
+    }
+    return NextResponse.json(await viewWithTitles(room, me))
   } catch (e) {
     console.error(e)
     return fail('Could not reach the database', 503)
   }
 }
 
-// join | start | vote | reveal | again
+// join | start | vote | reveal | again | filters | kick | leave
 export async function POST(req: NextRequest, { params }: Ctx) {
   const code = cleanCode(params.code)
   const body = await req.json().catch(() => null)
@@ -72,11 +93,11 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         if (isPlayer) {
           await col.updateOne(
             { _id: code, 'players.id': me },
-            { $set: { 'players.$.name': name, ...(email && { 'players.$.email': email }) } }
+            { $set: { 'players.$.name': name, 'players.$.seen': new Date(), ...(email && { 'players.$.email': email }) } }
           )
         } else {
           if (room.players.length >= MAX_PLAYERS) return fail('This room is full', 409)
-          await col.updateOne({ _id: code }, { $push: { players: { id: me, name, ...(email && { email }) } } })
+          await col.updateOne({ _id: code }, { $push: { players: { id: me, name, seen: new Date(), ...(email && { email }) } } })
         }
         break
       }
@@ -108,10 +129,11 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         if (!isPlayer) return fail('Join the room first', 403)
         if (room.status !== 'voting') return fail('Voting is closed', 409)
         if (!room.candidates.some((c) => c.id === filmId)) return fail('Bad choice', 400)
+        // tapping my own pick again takes the vote back
         // set only this player's vote, so two votes at the same moment can't overwrite each other
         await col.updateOne(
           { _id: code, status: 'voting', round: room.round },
-          { $set: { [`votes.${me}`]: filmId } }
+          room.votes[me] === filmId ? { $unset: { [`votes.${me}`]: '' } } : { $set: { [`votes.${me}`]: filmId } }
         )
         const now = await col.findOne({ _id: code })
         // the last vote closes the round
@@ -146,6 +168,22 @@ export async function POST(req: NextRequest, { params }: Ctx) {
           { _id: code, status: 'voting', round: room.round },
           { $set: { status: 'done', ...tally(room) } }
         )
+        break
+      }
+
+      // the host takes someone out, by their place in the list (the browser never sees ids)
+      case 'kick': {
+        if (me !== room.hostId) return fail('Only the host can remove players', 403)
+        const target = room.players[Number(body?.index)]
+        if (!target || target.id === room.hostId) return fail('Bad player', 400)
+        await removePlayer(code, target.id)
+        break
+      }
+
+      // a friend leaves; the host deletes the room instead
+      case 'leave': {
+        if (me === room.hostId) return fail('The host deletes the room instead', 409)
+        await removePlayer(code, me)
         break
       }
 

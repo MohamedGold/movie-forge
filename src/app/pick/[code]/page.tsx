@@ -16,9 +16,9 @@ import { useMyList } from '@/myList'
 import { signIn, useSession } from 'next-auth/react'
 import { FcGoogle } from 'react-icons/fc'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MdCheck, MdCheckCircle, MdContentCopy, MdOpenInNew, MdPlayArrow, MdShare, MdRefresh, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
+import { MdCheck, MdCheckCircle, MdClose, MdContentCopy, MdLogout, MdOpenInNew, MdPlayArrow, MdShare, MdRefresh, MdStar, MdTune, MdWorkspacePremium } from 'react-icons/md'
 
 const POLL_MS = 2000
 type Reveal = 'idle' | 'countdown' | 'reel' | 'shown'
@@ -30,6 +30,7 @@ const asFilm = (f: RoomFilm) => ({ ...f, seasons: [] })
 
 export default function Room() {
   const { code } = useParams<{ code: string }>()
+  const router = useRouter()
   const { data: session, status: authStatus } = useSession()
   const { status: listStatus, list } = useMyList()
   const { genres } = useGlobalContext()
@@ -204,6 +205,11 @@ export default function Room() {
             p.isMe ? 'bg-indigo-700/30 ring-indigo-400/40' : 'bg-white/[0.05] ring-white/10'
           }`}
         >
+          {/* lit: has the room open now; dim: away */}
+          <span
+            title={p.here ? 'In the room now' : 'Away'}
+            className={`size-2 shrink-0 rounded-full ${p.here ? 'bg-indigo-400 shadow-[0_0_8px_rgb(129_140_248/0.9)]' : 'bg-white/20'}`}
+          />
           {p.isHost && <MdWorkspacePremium className="text-amber-400" size={16} title="Host" />}
           {p.name}
           {p.isMe && <span className="text-white/50">(you)</span>}
@@ -212,7 +218,18 @@ export default function Room() {
               · {p.titles} {p.titles === 1 ? noun.slice(0, -1) : noun}
             </span>
           )}
-          {room.status === 'voting' && (p.voted ? <MdCheckCircle className="text-emerald-400" size={16} /> : <span className="size-2 animate-pulse rounded-full bg-white/40" />)}
+          {room.status === 'voting' && p.voted && <MdCheckCircle className="text-emerald-400" size={16} title="Voted" />}
+          {room.isHost && !p.isHost && (
+            <button
+              disabled={busy}
+              onClick={() => confirm(`Remove ${p.name} from the room?`) && act('kick', { index: i })}
+              aria-label={`Remove ${p.name}`}
+              title="Remove from the room"
+              className="-mr-1 grid size-5 place-items-center rounded-full text-white/40 transition hover:bg-white/10 hover:text-white"
+            >
+              <MdClose size={14} />
+            </button>
+          )}
         </span>
       ))}
     </div>
@@ -344,7 +361,7 @@ export default function Room() {
       ) : room.status === 'voting' ? (
         <div className="flex flex-col items-center gap-6">
           <p className="text-center text-white/80">
-            {room.myVote ? 'Vote in! You can still change it.' : 'Tap the one you want to watch'}
+            {room.myVote ? 'Vote in! Tap another to change it, or the same one to cancel.' : 'Tap the one you want to watch'}
           </p>
           {/* wrapping row, not a grid: a short round stays centred; widths = 2 / 3 / 5 per row with gap-4 */}
           <div className="flex w-full max-w-4xl flex-wrap justify-center gap-4 lg:max-w-6xl lg:gap-5">
@@ -496,6 +513,19 @@ export default function Room() {
       ) : null}
 
       {error && <p className="text-center text-sm text-rose-300">{error}</p>}
+
+      {room.joined && !room.isHost && !draft && (
+        <button
+          disabled={busy}
+          onClick={async () => {
+            if (confirm('Leave this room?') && (await act('leave'))) router.push('/pick')
+          }}
+          className="mx-auto mt-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-white/50 transition hover:bg-white/[0.06] hover:text-white/80"
+        >
+          <MdLogout size={16} />
+          Leave room
+        </button>
+      )}
     </Container>
   )
 }
