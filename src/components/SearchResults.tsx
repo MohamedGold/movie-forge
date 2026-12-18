@@ -2,6 +2,7 @@
 import { Film } from '@/interfaces'
 import { useEffect, useRef, useState } from 'react'
 import Image from './Image'
+import Loading from './Loading'
 import { search } from '@/api/tmdb-api'
 import { tmdbImageSrc } from '@/utilts'
 import { useGlobalContext } from '@/app/RootLayout'
@@ -74,7 +75,9 @@ export default function SearchResults(props: Props) {
       role="listbox"
     >
       {loading ? (
-        <div className="flex justify-center py-4">Loading...</div>
+        <div className="flex justify-center py-4">
+          <Loading small />
+        </div>
       ) : items.length > 0 ? (
         items.map((film, i) => (
           <div
