@@ -197,7 +197,7 @@ const getMenuClass = (path: string) => {
           </div>
         </div>
 
-        {/* search: a pill on wider screens; on phones an icon that opens it across the header */}
+        {/* search: a pill on wide screens; on phones and tablets an icon that opens it across the header */}
         <button
           type="button"
           aria-label="Open search"
@@ -206,7 +206,7 @@ const getMenuClass = (path: string) => {
             setMobileSearchOpen(true)
             setSearchFocus(true)
           }}
-          className="ml-auto hidden size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] ring-1 ring-white/10 transition hover:bg-white/15 mobile:grid"
+          className="ml-auto hidden size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] ring-1 ring-white/10 transition hover:bg-white/15 tab:grid"
         >
           <IoIosSearch size={18} />
         </button>
@@ -215,8 +215,8 @@ const getMenuClass = (path: string) => {
           onClick={(e) => e.stopPropagation()}
           className={`flex min-w-0 flex-[0.5] items-center gap-3 ${
             isMobileSearchOpen
-              ? 'mobile:absolute mobile:inset-0 mobile:z-30 mobile:bg-header mobile:px-3'
-              : 'mobile:hidden'
+              ? 'tab:absolute tab:inset-0 tab:z-30 tab:bg-header tab:px-6 mobile:px-3'
+              : 'tab:hidden'
           }`}
         >
         <div className="relative flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-white/[0.07] px-4 ring-1 ring-white/10 transition focus-within:bg-white/[0.12] focus-within:ring-white/30">
@@ -274,7 +274,7 @@ const getMenuClass = (path: string) => {
                 setMobileSearchOpen(false)
                 setSearchFocus(false)
               }}
-              className="hidden shrink-0 text-sm font-medium text-white/70 hover:text-white mobile:block"
+              className="hidden shrink-0 text-sm font-medium text-white/70 hover:text-white tab:block"
             >
               Cancel
             </button>

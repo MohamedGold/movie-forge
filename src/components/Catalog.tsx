@@ -423,7 +423,7 @@ export default function Catalog(props: Props) {
         >
           <div
             ref={modalRef}
-            className="max-h-[85dvh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] dark-scroll overflow-y-auto overscroll-contain rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
+            className="max-h-[85dvh] w-[90%] max-w-lg animate-[menuIn_.15s_ease-out] overflow-y-auto overscroll-contain rounded-2xl bg-header p-6 shadow-2xl shadow-black/60 ring-1 ring-white/10"
           >
             {/* stays at the top corner while the box scrolls */}
             <button
@@ -456,7 +456,7 @@ export default function Catalog(props: Props) {
             </div>
             <h2 className="text-lg font-bold mb-4">Select Genres</h2>
             {/* p-1: room for the chosen genre's ring, which the scroll box would clip */}
-            <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 dark-scroll overflow-y-auto gap-3 mt-1 mb-4 p-1">
+            <div className="grid grid-cols-3 mobile:grid-cols-2 mobile:max-h-64 overflow-y-auto gap-3 mt-1 mb-4 p-1">
               {genres.filter((g) => !g.seriesOnly && !(tempAnime && g.id === 16)).map((genre) => (
                 <button
                   key={String(genre.id)}

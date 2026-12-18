@@ -1,17 +1,21 @@
 'use client'
 import { Film } from '@/interfaces'
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { IoIosSearch } from 'react-icons/io'
+import { MdArrowForward, MdImageNotSupported, MdPerson, MdStar } from 'react-icons/md'
 import Image from './Image'
 import Loading from './Loading'
 import { search } from '@/api/tmdb-api'
 import { tmdbImageSrc } from '@/utilts'
 import { useGlobalContext } from '@/app/RootLayout'
-import { useRouter } from 'next/navigation'
 
 interface Props {
   keyword: string
   goToSearchPage: Function
 }
+
+const TYPE_LABEL: Record<string, string> = { movie: 'Movie', tv: 'TV', person: 'Person' }
 
 export default function SearchResults(props: Props) {
   const [items, setItems] = useState<Film[]>([])
@@ -20,7 +24,6 @@ export default function SearchResults(props: Props) {
   const searchTimeout = useRef<any>(null)
 
   const globalContext = useGlobalContext()
-  const router = useRouter()
 
   // Function to handle the keyword and add space if missing
   const handleKeyword = (keyword: string): string => {
@@ -60,9 +63,9 @@ export default function SearchResults(props: Props) {
     const parts = text.split(regex)
     return parts.map((part, i) =>
       part.toLowerCase() === highlight.trim().toLowerCase() ? (
-        <span key={i} className="rounded-sm bg-white/25 text-white">
+        <mark key={i} className="rounded bg-indigo-500/30 px-0.5 text-indigo-100">
           {part}
-        </span>
+        </mark>
       ) : (
         part
       )
@@ -71,62 +74,85 @@ export default function SearchResults(props: Props) {
 
   return (
     <div
-      className="absolute top-[48px] left-0 right-0 rounded-xl ring-1 ring-white/10 overflow-auto scrollbar scrollbar-thumb-primary scrollbar-track-header bg-header max-h-[480px] shadow-lg"
+      className="absolute left-0 right-0 top-full mt-2 flex xl:left-auto xl:w-[420px] max-h-[min(520px,70dvh)] animate-[menuIn_.15s_ease-out] flex-col overflow-hidden rounded-2xl bg-header/95 shadow-2xl shadow-black/60 ring-1 ring-white/10 backdrop-blur-xl"
       role="listbox"
     >
-      {loading ? (
-        <div className="flex justify-center py-4">
-          <Loading small />
-        </div>
-      ) : items.length > 0 ? (
-        items.map((film, i) => (
-          <div
-            key={i}
-            role="option"
-            aria-selected="false"
-            className="flex items-start p-1.5 mobile:flex-col mobile:items-center mobile:justify-center   rounded-lg hover:bg-primary cursor-pointer my-1.5"
-            onClick={() => router.push(`/${film.mediaType}/${film.id}`)}
-          >
-            <Image
-              alt=""
-              src={tmdbImageSrc(film.posterPath)}
-              className="h-[72px] min-h-[72px] mobile:max-w-[150px] max-h-[72px] max-w-[102px] min-w-[102px] w-[102px] rounded-md"
-            />
-            <div className="px-3 mobile:text-center truncate">
-              <p className="text-base mt-1 mobile:text-wrap truncate">
-                {highlightText(film.title, props.keyword)}
-              </p>
-              {(film.mediaType as string) === 'person' && (
-                <p className="text-sm opacity-[0.7]">Person</p>
-              )}
-              <ul className="flex flex-wrap mobile:justify-center gap-x-1.5 text-sm opacity-[0.7]">
-                {film.genreIds.map((id, i) => (
-                  <li key={i}>
-                    {
-                      globalContext.genres[film.mediaType].find(
-                        (g) => g.id === id
-                      )?.name
-                    }
-                    {i !== film.genreIds.length - 1 ? ' ,' : ''}
-                  </li>
-                ))}
-              </ul>
-            </div>
+      <div className="overflow-y-auto overscroll-contain p-1.5">
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <Loading small />
           </div>
-        ))
-      ) : (
-        <div className="flex justify-center py-4">No results found</div>
-      )}
+        ) : items.length > 0 ? (
+          items.map((film) => {
+            const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() || '' : ''
+            const genreNames = film.genreIds
+              .map((id) => globalContext.genres[film.mediaType]?.find((g) => g.id === id)?.name)
+              .filter(Boolean)
+              .slice(0, 3)
+            return (
+              <Link
+                key={`${film.mediaType}-${film.id}`}
+                href={`/${film.mediaType}/${film.id}`}
+                role="option"
+                aria-selected="false"
+                draggable={false}
+                className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-none"
+              >
+                <div className="grid aspect-[2/3] w-12 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.04] text-white/30 ring-1 ring-white/10">
+                  {/* the shared Image's 'No image available' text doesn't fit a thumbnail this small */}
+                  {film.posterPath ? (
+                    <Image alt="" src={tmdbImageSrc(film.posterPath)} className="rounded-md" />
+                  ) : (film.mediaType as string) === 'person' ? (
+                    <MdPerson size={24} />
+                  ) : (
+                    <MdImageNotSupported size={20} />
+                  )}
+                </div>
+                {/* dir=auto: an Arabic title lines the whole block up on the right */}
+                <div dir="auto" className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-white/95 transition-colors group-hover:text-indigo-200">
+                    {highlightText(film.title, props.keyword)}
+                  </p>
+                  {/* Movie · 2024 · ★ 7.8 */}
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-white/60">
+                    <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-medium text-white/75 ring-1 ring-white/10">
+                      {TYPE_LABEL[film.mediaType] ?? film.mediaType}
+                    </span>
+                    {year && <span>{year}</span>}
+                    {!!film.rating && (
+                      <span className="flex items-center gap-0.5">
+                        <MdStar className="text-amber-400" size={13} />
+                        {film.rating.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                  {genreNames.length > 0 && (
+                    <p className="mt-0.5 truncate text-xs text-white/45">{genreNames.join(' · ')}</p>
+                  )}
+                </div>
+              </Link>
+            )
+          })
+        ) : (
+          <div className="flex flex-col items-center gap-1.5 px-4 py-6 text-center text-sm text-white/55">
+            <IoIosSearch size={22} className="opacity-60" />
+            <p dir="auto">
+              No results for <span className="font-semibold text-white/80">“{props.keyword.trim()}”</span>
+            </p>
+          </div>
+        )}
+      </div>
 
-      {totalItem > 5 && (
+      {!loading && totalItem > 5 && (
         <button
           onClick={() => props.goToSearchPage()}
-          className="px-3 py-1.5 bg-primary w-full hover:text-white/20 sticky bottom-0 shadow-lg"
+          className="flex shrink-0 items-center justify-center gap-1.5 border-t border-white/[0.06] px-4 py-2.5 text-sm font-semibold text-indigo-300 transition-colors hover:bg-white/[0.04] hover:text-indigo-200"
         >
-          More results
+          {/* TMDB stops counting at 10,000 */}
+          See all {totalItem.toLocaleString('en-US')}{totalItem >= 10000 ? '+' : ''} results
+          <MdArrowForward size={16} />
         </button>
       )}
     </div>
   )
 }
-

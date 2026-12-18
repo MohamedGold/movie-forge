@@ -19,6 +19,10 @@ const config: Config = {
         body: '#0C0B10', //!main #000 //#1C1B29
       },
       screens: {
+        // phones and tablets: the header is too tight for a search pill (listed first so mobile: wins over it)
+        tab: {
+          max: '1279px',
+        },
         mobile: {
           max: '500px',
         },

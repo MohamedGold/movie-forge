@@ -17,10 +17,14 @@ code {
     monospace;
 }
 
+/* one scrollbar look everywhere: a thin dark-purple thumb; boxes get a see-through track, the page a body-colored one */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: theme('colors.indigo.800') transparent;
+}
 html {
   /* scroll-behavior: smooth; */
-  scrollbar-width: thin;
-  scrollbar-color: theme('colors.header') theme('colors.body') ;
+  scrollbar-color: theme('colors.indigo.800') theme('colors.body');
 }
 
 
@@ -103,10 +107,4 @@ body::before {
 /* Arabic letters join up: letter spacing (tracking-*) tears names like كريبتو apart */
 [dir='auto']:dir(rtl) {
   letter-spacing: normal;
-}
-
-/* scroll areas inside dark boxes: purple thumb, no light track */
-.dark-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: theme('colors.indigo.500') transparent;
 }
