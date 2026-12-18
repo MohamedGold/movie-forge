@@ -8,6 +8,7 @@ import { useGlobalContext } from '@/app/RootLayout'
 import { MediaType } from '@/types'
 import { genreChipClass, mergeClassName } from '@/utilts'
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 
 interface Props extends CustomComponentProps {
   imageSrc: string
@@ -88,11 +89,11 @@ export default function Card(props: Props) {
         props.onClick?.()
       }}
       className={mergeClassName(
-        `group mx-3 my-1.5 cursor-pointer select-none [-webkit-touch-callout:none] ${peek ? 'peek' : ''}`,
+        'mx-3 my-1.5 cursor-pointer select-none [-webkit-touch-callout:none]',
         props.className
       )}
     >
-      <div className={`${props.cardType === 'trailer' ? 'aspect-video' : 'mobile:min-h-[200px] vs:min-h-[200px] sm:min-h-[200px] lg:min-h-[333.60px] h-[200px]'} relative rounded-lg overflow-hidden ring-1 ring-white/5 transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/60 group-hover:ring-white/15 group-[.peek]:shadow-xl group-[.peek]:shadow-black/60 group-[.peek]:ring-white/15`}>
+      <div className={`group ${peek ? 'peek' : ''} ${props.cardType === 'trailer' ? 'aspect-video' : 'mobile:min-h-[200px] vs:min-h-[200px] sm:min-h-[200px] lg:min-h-[333.60px] h-[200px]'} relative rounded-lg overflow-hidden ring-1 ring-white/5 transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/60 group-hover:ring-white/15 group-[.peek]:shadow-xl group-[.peek]:shadow-black/60 group-[.peek]:ring-white/15`}>
         <div className="h-full w-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-[.peek]:scale-105">
           <Image alt="" src={props.imageSrc} fallbackSrc={props.fallbackSrc} />
         </div>
@@ -160,7 +161,25 @@ export default function Card(props: Props) {
 
       {/* اسم الفيلم تحت الصورة */}
       <div className="py-1.5 text-center">
-        <p dir="auto" className="line-clamp-1 font-semibold transition-opacity duration-300 group-hover:opacity-80">{props.title}</p>
+        {props.film ? (
+          // a real link: right-click / middle-click opens it in a new tab
+          <Link
+            href={`/${props.film.mediaType}/${props.film.id}`}
+            dir="auto"
+            draggable={false}
+            onClick={(e) => {
+              // ctrl/cmd/shift-click: the browser opens a new tab, the card must not navigate too
+              if (e.ctrlKey || e.metaKey || e.shiftKey) e.stopPropagation()
+              // a plain click goes through the card's own handler (it saves the scroll spot)
+              else e.preventDefault()
+            }}
+            className="line-clamp-1 font-semibold transition-colors duration-200 hover:text-indigo-300"
+          >
+            {props.title}
+          </Link>
+        ) : (
+          <p dir="auto" className="line-clamp-1 font-semibold">{props.title}</p>
+        )}
       </div>
     </div>
   )
