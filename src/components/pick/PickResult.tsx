@@ -1,9 +1,9 @@
 'use client'
-import { getTrailers } from '@/api/tmdb-api'
+import { getDetail, getTrailers } from '@/api/tmdb-api'
 import { Film } from '@/interfaces'
 import { tmdbImageSrc } from '@/utilts'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MdPlayArrow, MdStar } from 'react-icons/md'
 import Image from '../Image'
 import MyListButton from '../MyListButton'
@@ -14,6 +14,15 @@ export default function PickResult({ film, children }: { film: Film; children?: 
   const [trailer, setTrailer] = useState('')
   const [moreTrailers, setMoreTrailers] = useState<string[]>([])
   const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : ''
+  // the full record carries TMDB's Arabic summary: Arabic titles show it, others can switch to it
+  const [detail, setDetail] = useState<Film | null>(null)
+  const [arabic, setArabic] = useState(false)
+  useEffect(() => {
+    setDetail(null)
+    setArabic(false)
+    getDetail(film.mediaType, film.id).then(setDetail)
+  }, [film.id, film.mediaType])
+  const description = arabic && detail?.descriptionAr ? detail.descriptionAr : detail?.description || film.description
 
   const playTrailer = async () => {
     setMoreTrailers([])
@@ -34,7 +43,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
       </Link>
       <div className="flex min-w-0 flex-col gap-3 mobile:items-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Tonight you&apos;re watching</p>
-        <Link href={`/${film.mediaType}/${film.id}`} dir="auto" className="text-2xl font-bold hover:underline lg:text-3xl">
+        <Link href={`/${film.mediaType}/${film.id}`} dir="auto" className="self-start text-2xl font-bold hover:underline lg:text-3xl mobile:self-center">
           {film.title}
         </Link>
         <div className="flex items-center gap-3 text-sm font-medium text-white/85">
@@ -49,7 +58,19 @@ export default function PickResult({ film, children }: { film: Film; children?: 
             </span>
           )}
         </div>
-        {film.description && <p className="line-clamp-4 text-sm text-white/70">{film.description}</p>}
+        {description && (
+          <p dir="auto" className="line-clamp-4 text-sm text-white/70">
+            {description}
+          </p>
+        )}
+        {detail?.descriptionAr && detail.descriptionAr !== detail.description && (
+          <button
+            onClick={() => setArabic((on) => !on)}
+            className="-mt-1 self-start text-sm font-medium text-indigo-300 transition hover:text-indigo-200 mobile:self-center"
+          >
+            {arabic ? 'Read in English' : 'اقرأ بالعربي'}
+          </button>
+        )}
         <div className="mt-1 flex flex-wrap items-center gap-2 mobile:justify-center">
           <button
             onClick={playTrailer}
