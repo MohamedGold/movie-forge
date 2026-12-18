@@ -35,11 +35,11 @@ export default function PickResult({ film, children }: { film: Film; children?: 
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl animate-[menuIn_.4s_ease-out] gap-6 rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10 mobile:flex-col mobile:items-center mobile:p-4 mobile:text-center">
+    <div className="mx-auto flex max-w-3xl animate-[menuIn_.4s_ease-out] gap-6 rounded-2xl bg-white/[0.04] p-5 ring-1 lg:max-w-4xl lg:gap-8 lg:p-7 ring-white/10 mobile:flex-col mobile:items-center mobile:p-4 mobile:text-center">
       <TrailerModal src={trailer} alternates={moreTrailers} film={film} onHide={() => setTrailer('')} />
       <Link
         href={`/${film.mediaType}/${film.id}`}
-        className="aspect-[2/3] w-40 shrink-0 self-start overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"
+        className="aspect-[2/3] w-40 shrink-0 self-start lg:w-56 overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"
       >
         <Image src={tmdbImageSrc(film.posterPath, 'w342')} alt={film.title} />
       </Link>
@@ -48,7 +48,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
         <Link href={`/${film.mediaType}/${film.id}`} dir="auto" className="self-start text-2xl font-bold hover:underline lg:text-3xl mobile:self-center">
           {film.title}
         </Link>
-        <div className="flex items-center gap-3 text-sm font-medium text-white/85">
+        <div className="flex items-center gap-3 text-sm font-medium text-white/85 lg:text-base">
           <span>
             {film.mediaType === 'tv' ? 'TV' : 'Movie'}
             {year ? `: ${year}` : ''}
@@ -70,7 +70,7 @@ export default function PickResult({ film, children }: { film: Film; children?: 
           </ul>
         )}
         {description && (
-          <p dir="auto" className="line-clamp-4 text-sm text-white/70">
+          <p dir="auto" className="line-clamp-4 text-sm text-white/70 lg:text-base lg:font-medium lg:leading-relaxed lg:text-white/80">
             {description}
           </p>
         )}
