@@ -7,9 +7,11 @@ interface Props {
   film: Film
   // icon: small round button on a card; full: labeled button on the details page
   variant?: 'icon' | 'full'
+  // icon only: top-left and always shown (the pick room's vote check sits top-right)
+  corner?: 'left'
 }
 
-export default function MyListButton({ film, variant = 'icon' }: Props) {
+export default function MyListButton({ film, variant = 'icon', corner }: Props) {
   const { has, toggle } = useMyList()
   const saved = has(film)
   const label = saved ? 'Remove from My List' : 'Add to My List'
@@ -45,8 +47,8 @@ export default function MyListButton({ film, variant = 'icon' }: Props) {
         e.stopPropagation() // don't open the movie
         toggle(film)
       }}
-      className={`absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-full bg-black/55 ring-1 ring-white/25 backdrop-blur-sm transition hover:scale-110 hover:bg-black/75 ${
-        saved
+      className={`absolute ${corner ? 'left-2' : 'right-2'} top-2 z-10 grid size-8 place-items-center rounded-full bg-black/55 ring-1 ring-white/25 backdrop-blur-sm transition hover:scale-110 hover:bg-black/75 ${
+        saved || corner
           ? 'opacity-100'
           : // with a mouse it shows on hover; touch screens always show it
             'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'

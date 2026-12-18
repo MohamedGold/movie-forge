@@ -9,6 +9,7 @@ import { playerId, savedName, saveName } from '@/components/pick/player'
 import Reel from '@/components/pick/Reel'
 import { filtersSummary } from '@/components/pick/summary'
 import TrailerModal from '@/components/TrailerModal'
+import MyListButton from '@/components/MyListButton'
 import { useGlobalContext } from '@/app/RootLayout'
 import type { RoomFilm, RoomView } from '@/lib/rooms'
 import { tmdbImageSrc } from '@/utilts'
@@ -372,10 +373,12 @@ export default function Room() {
                   key={f.id}
                   className="flex w-[calc(50%-8px)] flex-col gap-2 vs:w-[calc(33.333%-10.67px)] md:w-[calc(20%-12.8px)] lg:w-[calc(20%-16px)]"
                 >
+                  {/* wrapper, so My List sits on the poster without nesting buttons */}
+                  <div className="relative">
                   <button
                     disabled={busy}
                     onClick={() => act('vote', { filmId: f.id })}
-                    className={`relative aspect-[2/3] overflow-hidden rounded-xl ring-2 transition ${
+                    className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl ring-2 transition ${
                       mine ? 'scale-[1.03] ring-indigo-400 shadow-xl shadow-indigo-950/70' : 'ring-white/5 hover:ring-white/30'
                     }`}
                   >
@@ -386,6 +389,8 @@ export default function Room() {
                       </span>
                     )}
                   </button>
+                  <MyListButton film={asFilm(f)} corner="left" />
+                  </div>
                   {/* one line keeps the row even; the whole title shows on hover */}
                   <div className="group relative">
                     <p dir="auto" className="truncate text-center text-sm font-semibold lg:text-base">{f.title}</p>
