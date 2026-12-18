@@ -160,13 +160,15 @@ export default function Film(props: Props) {
         <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/25 to-transparent mobile:hidden"></div>
       </div>
       {/* poster and text  */}
-      <Section className="-mt-[150px] flex items-center relative z-10 mobile:block">
+      {/* text pinned a little under the poster top: centering it made the title jump up when "where to watch" loaded below */}
+      <Section className="-mt-[150px] flex items-start relative z-10 mobile:block">
         <Image
           src={tmdbImageSrc(film.posterPath)}
           alt=""
-          className="w-[200px] max-w-[200px] min-w-[200px] min-h-[300px] h-[300px] mobile:mx-auto"
+          // taller from tablets up, so the poster spans the title-to-"where to watch" column beside it
+          className="w-[200px] max-w-[200px] min-w-[200px] min-h-[300px] h-[300px] md:w-[240px] md:max-w-[240px] md:min-w-[240px] md:min-h-[360px] md:h-[360px] lg:w-[280px] lg:max-w-[280px] lg:min-w-[280px] lg:min-h-[420px] lg:h-[420px] rounded-xl shadow-2xl shadow-black/60 ring-1 ring-white/10 mobile:mx-auto"
         />
-        <div className="px-3 flex flex-col items-start gap-3">
+        <div className="px-3 md:pl-6 md:pt-4 lg:pt-8 flex flex-col items-start gap-3">
           <p dir="auto" className="text-2xl lg:text-3xl font-bold tracking-wide line-clamp-1 mobile:line-clamp-2 mobile:text-center [text-shadow:0_2px_12px_rgb(0_0_0/0.7)] mobile:mt-6 mobile:items-center mobile:mx-auto">
             {film.title}
           </p>
