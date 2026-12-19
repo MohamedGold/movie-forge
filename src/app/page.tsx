@@ -26,6 +26,8 @@ export default function Home() {
   const router = useRouter()
 
   const [trendings, setTrendings] = useState<Film[]>([])
+  // the hero keeps its place while it loads: Recently Viewed comes from this device at once and would sit there
+  const [trendingsLoading, setTrendingsLoading] = useState(true)
   const [inTheaters, setInTheaters] = useState<Film[]>([])
   const [popular, setPopular] = useState<Film[]>([])
   const [egypt, setEgypt] = useState<Film[]>([])
@@ -161,6 +163,7 @@ export default function Home() {
       } catch (error) {
         console.error('Error fetching data:', error)
       }
+      setTrendingsLoading(false)
     }
 
     fetchData()
@@ -200,7 +203,13 @@ export default function Home() {
       ></TrailerModal>
 
       {/* trendings */}
-      <Section className="!pt-0 pb-0" hidden={trendings.length === 0}>
+      <Section className="!pt-0 pb-0" hidden={!trendingsLoading && trendings.length === 0}>
+        {trendings.length === 0 ? (
+          // same height as the hero and its dots, so nothing below moves when it arrives
+          <div className="pb-[30px] mobile:mb-6 vs:mb-6" aria-label="Loading" role="status">
+            <div className="skeleton h-[280px] rounded-2xl lg:h-[330px] 2xl:h-[390px] mobile:rounded-xl" />
+          </div>
+        ) : (
         <Slider
           key={autoplay ? 'slider-autoplay-true' : 'slider-autoplay-false'} // Force re-render when autoplay changes
           sliderKey="trendings-slider"
@@ -224,6 +233,7 @@ export default function Home() {
             ))
           }
         </Slider>
+        )}
       </Section>
 
       <Section title="Out now from your reminders" hidden={outNow.length === 0}>
