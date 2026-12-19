@@ -7,7 +7,8 @@ import { IoIosSearch } from 'react-icons/io'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import SearchResults from './SearchResults'
 import { useMyList } from '@/myList'
-import { MdCasino, MdClose, MdFavorite, MdKeyboardArrowDown } from 'react-icons/md'
+import { MdCasino, MdClose, MdFavorite, MdHistory, MdKeyboardArrowDown } from 'react-icons/md'
+import { addSearch, clearSearches, readSearches, removeSearch } from '@/recentSearches'
 import AccountMenu from './AccountMenu'
 
 const MENU_CLASS = `
@@ -50,10 +51,16 @@ export default function Header() {
   const searchRef = useRef<HTMLInputElement>(null)
   const { list: myList } = useMyList()
 
-  const goToSearchPage = () => {
-    if (keyword) {
-      defaultKeyword.current = keyword
-      router.push(`/search?q=${encodeURIComponent(keyword)}`)
+  const [recents, setRecents] = useState<string[]>([])
+  useEffect(() => {
+    if (isSearchFocus) setRecents(readSearches()) // fresh each time the box opens
+  }, [isSearchFocus])
+
+  const goToSearchPage = (query = keyword) => {
+    if (query.trim()) {
+      addSearch(query)
+      defaultKeyword.current = query
+      router.push(`/search?q=${encodeURIComponent(query)}`)
       setSearchFocus(false)
       searchRef.current?.blur()
     }
@@ -139,6 +146,9 @@ const getMenuClass = (path: string) => {
                   >
                     Top Rated
                   </Link>
+                  <Link href={'/coming-soon'} className={DROP_ITEM}>
+                    Coming Soon
+                  </Link>
                 </div>
                 </div>
               )}
@@ -168,6 +178,9 @@ const getMenuClass = (path: string) => {
                     className={DROP_ITEM}
                   >
                     Top Rated
+                  </Link>
+                  <Link href={'/coming-soon?type=tv'} className={DROP_ITEM}>
+                    Coming Soon
                   </Link>
                 </div>
                 </div>
@@ -262,6 +275,49 @@ const getMenuClass = (path: string) => {
               keyword={keyword}
               goToSearchPage={goToSearchPage}
             ></SearchResults>
+          ) : isSearchFocus && recents.length > 0 ? (
+            // empty box: the last searches, one tap to run again
+            <div className="absolute left-0 right-0 top-full mt-2 animate-[menuIn_.15s_ease-out] overflow-hidden rounded-2xl bg-header/95 p-1.5 shadow-2xl shadow-black/60 ring-1 ring-white/10 backdrop-blur-xl xl:left-auto xl:w-[420px]">
+              <div className="flex items-center justify-between px-2.5 pb-1 pt-1.5">
+                <span className="text-xs font-semibold uppercase tracking-widest text-white/45">Recent searches</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSearches()
+                    setRecents([])
+                  }}
+                  className="rounded-full px-2 py-0.5 text-xs font-medium text-white/55 hover:bg-white/10 hover:text-white"
+                >
+                  Clear
+                </button>
+              </div>
+              {recents.map((q) => (
+                <div key={q} className="group flex items-center rounded-xl transition hover:bg-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKeyword(q)
+                      goToSearchPage(q)
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-3 px-2.5 py-2 text-left text-sm"
+                  >
+                    <MdHistory size={18} className="shrink-0 text-white/40" />
+                    <span dir="auto" className="truncate">{q}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${q}`}
+                    onClick={() => {
+                      removeSearch(q)
+                      setRecents(readSearches())
+                    }}
+                    className="mr-1.5 grid size-7 shrink-0 place-items-center rounded-full text-white/40 hover:bg-white/10 hover:text-white"
+                  >
+                    <MdClose size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
           ) : (
             ''
           )}

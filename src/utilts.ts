@@ -19,6 +19,7 @@ export const formatResult = (obj: any, mediaType?: MediaType): Film => {
     mediaType: mediaType || obj.media_type,
     releaseDate: obj.release_date || obj.first_air_date, // تاريخ الإصدار
     rating: obj.vote_average, // تقييم الفيلم أو المسلسل
+    votes: obj.vote_count,
     views: obj.popularity, // عدد المشاهدات إذا كانت متاحة
     seasons:
       obj.seasons?.map(

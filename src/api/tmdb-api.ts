@@ -902,3 +902,30 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     return []
   }
 }
+
+// Not out yet: the next 12 months, the most anticipated first (TMDB popularity), soonest first after that
+export const getComingSoon = async (mediaType: MediaType): Promise<Film[]> => {
+  const day = (offset: number) => new Date(Date.now() + offset).toISOString().slice(0, 10)
+  const [gte, lte] = mediaType === 'movie' ? ['primary_release_date.gte', 'primary_release_date.lte'] : ['first_air_date.gte', 'first_air_date.lte']
+  try {
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) =>
+        axiosClient
+          .get<{ results: unknown[] }>(`/discover/${mediaType}`, {
+            params: { page, sort_by: 'popularity.desc', [gte]: day(86400000), [lte]: day(365 * 86400000) },
+          })
+          .then((r) => r.data.results)
+          .catch(() => [])
+      )
+    )
+    const seen = new Set<number>()
+    return pages
+      .flat()
+      .map((r) => formatResult(r, mediaType))
+      .filter((f) => f.posterPath && f.releaseDate && !seen.has(f.id) && !!seen.add(f.id))
+      .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))
+  } catch (error) {
+    console.error(error)
+    return []
+  }
+}

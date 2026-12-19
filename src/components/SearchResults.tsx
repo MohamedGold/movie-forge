@@ -1,5 +1,6 @@
 'use client'
 import { Film } from '@/interfaces'
+import { addSearch } from '@/recentSearches'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { IoIosSearch } from 'react-icons/io'
@@ -93,6 +94,7 @@ export default function SearchResults(props: Props) {
               <Link
                 key={`${film.mediaType}-${film.id}`}
                 href={`/${film.mediaType}/${film.id}`}
+                onClick={() => addSearch(props.keyword)}
                 role="option"
                 aria-selected="false"
                 draggable={false}

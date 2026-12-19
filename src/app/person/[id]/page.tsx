@@ -10,17 +10,22 @@ import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { FaBirthdayCake, FaMapMarkerAlt } from 'react-icons/fa'
 
-type Order = 'newest' | 'oldest' | 'popular'
+type Order = 'newest' | 'oldest' | 'popular' | 'rating'
 const ORDERS: [Order, string][] = [
   ['newest', 'Newest'],
   ['oldest', 'Oldest'],
   ['popular', 'Popular'],
+  ['rating', 'Top rated'],
 ]
 // credits come most popular first; titles with no date yet go last either way
 const time = (date: string, missing: number) => (date ? Date.parse(date) || missing : missing)
-const sortBy = <T extends { releaseDate: string }>(films: T[], order: Order) =>
+// a handful of votes can give anything a 9 or 10: those go after the titles many people rated
+const score = (f: { rating?: number; votes?: number }) => (f.rating ?? 0) - ((f.votes ?? 0) < 20 ? 10 : 0)
+const sortBy = <T extends { releaseDate: string; rating?: number; votes?: number }>(films: T[], order: Order) =>
   order === 'popular'
     ? films
+    : order === 'rating'
+    ? [...films].sort((a, b) => score(b) - score(a))
     : [...films].sort((a, b) =>
         order === 'newest'
           ? time(b.releaseDate, -Infinity) - time(a.releaseDate, -Infinity)
@@ -47,7 +52,7 @@ export default function PersonDetails() {
   const [showFullBio, setShowFullBio] = useState(false)
   // Each person's page stays as it was left (sort, scroll) until the tab closes: back, refresh or a new visit.
   // sessionStorage belongs to the tab, so a new tab starts at the top again.
-  const key = `person-${id}`
+  const key = `person-v2-${id}` // v2: titles carry vote counts
   const [order, setOrder] = useState<Record<'movie' | 'tv', Order>>({ movie: 'newest', tv: 'newest' })
 
   const load = async () => {
@@ -163,7 +168,7 @@ export default function PersonDetails() {
                       setOrder(next)
                       sessionStorage.setItem(`${key}-order`, JSON.stringify(next))
                     }}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition mobile:px-2 mobile:text-[11px] ${
+                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition mobile:px-2 mobile:text-[11px] ${
                       order[type] === value ? 'bg-indigo-700 text-white' : 'text-white/65 hover:text-white'
                     }`}
                   >

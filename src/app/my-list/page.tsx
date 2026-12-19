@@ -2,6 +2,7 @@
 import Card from '@/components/Card'
 import Loading from '@/components/Loading'
 import Section from '@/components/Section'
+import Dropdown from '@/components/Dropdown'
 import { useMyList } from '@/myList'
 import { tmdbImageSrc } from '@/utilts'
 import { signIn } from 'next-auth/react'
@@ -120,20 +121,10 @@ export default function MyList() {
                 </button>
               ))}
             </div>
-            <label className="flex items-center gap-2 text-sm text-white/60">
+            <div className="flex items-center gap-2 text-sm text-white/60">
               Sort
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as typeof sort)}
-                className="rounded-full bg-header px-3 py-1 text-sm font-medium text-white ring-1 ring-white/15 focus:outline-none focus:ring-indigo-400"
-              >
-                {SORTS.map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <Dropdown<typeof sort> value={sort} options={SORTS} onChange={setSort} label="Sort My List" />
+            </div>
           </div>
           {shown.length === 0 && <p className="py-16 text-center text-white/60">Nothing here with these filters.</p>}
           <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">

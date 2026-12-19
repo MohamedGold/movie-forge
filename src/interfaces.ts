@@ -36,6 +36,7 @@ export interface Film {
   runtime?: number // minutes
   seasonCount?: number
   episodeCount?: number
+  votes?: number // how many rated it: a 10 from one vote means little
   ageRating?: string // +13, +18, All ages
   ageCert?: string // the code behind it, "US:PG-13": links to that filter
   collection?: { id: number; name: string }

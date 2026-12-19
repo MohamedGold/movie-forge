@@ -77,11 +77,18 @@ export function RemindButton({ film }: { film: Film }) {
       }}
       aria-pressed={on}
       title={`Comes out ${date}`}
-      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 backdrop-blur-sm transition ${
-        on ? 'bg-indigo-600/30 text-indigo-100 ring-indigo-400/60 hover:bg-indigo-600/40' : 'bg-white/10 text-white ring-white/30 hover:bg-white/20'
+      // the bell is amber: the one warm accent on the site, for "comes out soon"; hover warms the whole button
+      className={`group/remind flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 backdrop-blur-sm transition ${
+        on
+          ? 'bg-indigo-600/30 text-indigo-100 ring-indigo-400/60 hover:bg-indigo-600/40'
+          : 'bg-white/10 text-white ring-white/25 hover:bg-amber-500/15 hover:text-amber-100 hover:ring-amber-400/45'
       }`}
     >
-      {on ? <MdNotificationsActive size={18} className="text-indigo-300" /> : <MdNotificationsNone size={18} />}
+      {on ? (
+        <MdNotificationsActive size={18} className="text-amber-400" />
+      ) : (
+        <MdNotificationsNone size={18} className="text-amber-400/90 transition group-hover/remind:-rotate-12 group-hover/remind:text-amber-400" />
+      )}
       {on ? 'Reminder on' : 'Remind me'}
     </button>
   )
