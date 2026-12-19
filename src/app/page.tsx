@@ -16,6 +16,8 @@ import {
   getTopRated,
   getTrailers,
   getTrendings,
+  getRecommendations,
+  discover,
 } from '@/api/tmdb-api'
 import { isFilm, mergeFilms, tmdbImageSrc } from '@/utilts'
 import TrailerModal from '@/components/TrailerModal'
@@ -27,11 +29,33 @@ export default function Home() {
   const [trendings, setTrendings] = useState<Film[]>([])
   const [inTheaters, setInTheaters] = useState<Film[]>([])
   const [popular, setPopular] = useState<Film[]>([])
+  const [egypt, setEgypt] = useState<Film[]>([])
   const [topRatedTv, setTopRatedTv] = useState<Film[]>([])
   const [recent, setRecent] = useState<Film[]>([])
   const { list: myList, mark } = useMyList()
   // titles I asked to be reminded of that have come out since
   const outNow = myList.filter((f) => f.remind && !isUpcoming(f))
+
+  // titles like the newest one in My List (the list is newest first), minus what's saved already
+  const seed = myList[0]
+  const [becauseSaved, setBecauseSaved] = useState<Film[]>([])
+  useEffect(() => {
+    if (!seed) return setBecauseSaved([])
+    const key = `because-${seed.mediaType}-${seed.id}`
+    const cached = sessionStorage.getItem(key)
+    if (cached) return setBecauseSaved(JSON.parse(cached))
+    let live = true
+    getRecommendations(seed.mediaType, seed.id).then((films) => {
+      if (!live) return
+      setBecauseSaved(films)
+      sessionStorage.setItem(key, JSON.stringify(films))
+    })
+    return () => {
+      live = false
+    }
+  }, [seed?.mediaType, seed?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const saved = new Set(myList.map((f) => `${f.mediaType}-${f.id}`))
+  const suggestions = becauseSaved.filter((f) => f.posterPath && !saved.has(`${f.mediaType}-${f.id}`))
   useEffect(() => setRecent(readRecent()), []) // localStorage: only after the page is in the browser
   const [topRatedMovie, setTopRatedMovie] = useState<Film[]>([])
 
@@ -104,6 +128,20 @@ export default function Home() {
     }
   }
 
+  // TMDB has no per-country trending: the most popular Egyptian titles of the last two years, out already
+  const fetchEgypt = async () => {
+    const cached = getDataFromSession('egypt')
+    if (cached) return setEgypt(cached)
+    const [movies, tvs] = await Promise.all([
+      discover('movie', 1, undefined, 'EG', false, { recent: true }),
+      discover('tv', 1, undefined, 'EG', false, { recent: true }),
+    ])
+    const out = (f: Film) => !!f.posterPath && !!f.releaseDate && new Date(f.releaseDate) <= new Date()
+    const films = mergeFilms(movies.films.filter(out), tvs.films.filter(out), 25)
+    setEgypt(films)
+    saveDataToSession('egypt', films)
+  }
+
   const fetchInTheaters = async () => {
     const cachedInTheaters = getDataFromSession('inTheaters')
     if (cachedInTheaters) {
@@ -138,6 +176,7 @@ export default function Home() {
         // بعد انتهاء fetchTrending، نفذ باقي الفيتشات
         fetchInTheaters()
         fetchPopular()
+        fetchEgypt()
         fetchTopRatedMovie()
         fetchTopRatedTv()
       } catch (error) {
@@ -235,6 +274,25 @@ export default function Home() {
         </Slider>
       </Section>
 
+      <Section title={seed ? `Because you saved ${seed.title}` : ''} hidden={suggestions.length === 0}>
+        <Slider sliderKey="because-saved-slider" isMoviesCard={true}>
+          {suggestions.map((film) => (
+            <Card
+              key={`${film.mediaType}-${film.id}`}
+              onClick={() => goToDetailPage(film)}
+              title={film.title}
+              film={film}
+              imageSrc={tmdbImageSrc(film.posterPath)}
+              rating={film.rating}
+              genreIds={film.genreIds}
+              views={film.views}
+              mediaType={film.mediaType}
+              releaseDate={film.releaseDate}
+            ></Card>
+          ))}
+        </Slider>
+      </Section>
+
       {/* titles opened on this device, newest first */}
       <Section
         title="Recently Viewed"
@@ -310,6 +368,26 @@ export default function Home() {
               ></Card>
             ))
           }
+        </Slider>
+      </Section>
+
+      {/* trending in Egypt */}
+      <Section title="Trending in Egypt" hidden={egypt.length === 0}>
+        <Slider sliderKey="egypt-slider" isMoviesCard={true}>
+          {egypt.map((film, i) => (
+            <Card
+              key={i}
+              onClick={() => goToDetailPage(film)}
+              title={film.title}
+              film={film}
+              imageSrc={tmdbImageSrc(film.posterPath)}
+              rating={film.rating}
+              genreIds={film.genreIds}
+              views={film.views}
+              mediaType={film.mediaType}
+              releaseDate={film.releaseDate}
+            ></Card>
+          ))}
         </Slider>
       </Section>
 
