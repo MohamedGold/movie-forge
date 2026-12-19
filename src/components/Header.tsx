@@ -99,6 +99,9 @@ const getMenuClass = (path: string) => {
     pathnameRef.current = pathname
     defaultKeyword.current = params.get('q') || ''
     setMobileSearchOpen(false)
+    // leaving the page closes the search box, or the cleared keyword would show the recent searches
+    setSearchFocus(false)
+    searchRef.current?.blur()
 
     initKeyword()
   }, [pathname, initKeyword])
