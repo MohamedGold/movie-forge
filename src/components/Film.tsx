@@ -233,9 +233,18 @@ export default function Film(props: Props) {
 
           </div>
           <div className="flex items-center gap-1 mobile:mx-auto">
-            <FaRegCalendarAlt />
-            <span>{new Date(film.releaseDate).getFullYear()}</span>
-            <div className="ml-3 flex items-center gap-1 flex-1">
+            {/* full date once it's out; not out yet the Remind button already says the day, so just the year; no date: nothing */}
+            {film.releaseDate && (
+              <>
+                <FaRegCalendarAlt />
+                <span title={film.mediaType === 'tv' ? 'First aired' : 'Released'} className="mr-3">
+                  {isUpcoming(film)
+                    ? new Date(film.releaseDate).getFullYear()
+                    : new Date(film.releaseDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </span>
+              </>
+            )}
+            <div className="flex items-center gap-1 flex-1">
               <MdTrendingUp title="Popularity" />
               <span>{Math.round(film.views).toLocaleString('en-US')}</span>
             </div>
