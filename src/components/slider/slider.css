@@ -1,9 +1,8 @@
 /* Arrows: small round glass buttons at the edges */
 .swiper-button-prev,
 .swiper-button-next {
-  width: 30px;
-  height: 30px;
-  margin-top: -15px;
+  --swiper-navigation-size: 30px; /* Swiper sizes and centers the button from this */
+  --swiper-navigation-sides-offset: 2px;
   border-radius: 9999px;
   color: #fff;
   background: rgb(0 0 0 / 0.55);
@@ -17,18 +16,11 @@
   color: #000;
 }
 
-.swiper-button-prev::after,
-.swiper-button-next::after {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.swiper-button-prev {
-  left: 2px;
-}
-
-.swiper-button-next {
-  right: 2px;
+/* the arrow is an SVG since Swiper 12: keep it the small size the font icon had */
+.swiper-button-prev svg,
+.swiper-button-next svg {
+  width: 8px;
+  height: 13px;
 }
 
 .swiper-button-disabled {
