@@ -68,7 +68,33 @@ const withUser = async (
 
 const collection = async () => (await getDb()).collection<ListDoc>('lists')
 
-export const GET = () => withUser(async () => {})
+// Release dates move: re-read them for titles with a reminder, so "Out now" goes by today's date.
+// Cached 6h per title by Next, so opening the list often costs TMDB nothing.
+const MAX_REFRESH = 30
+const refreshReminders = async (lists: Awaited<ReturnType<typeof collection>>, email: string) => {
+  const doc = await lists.findOne({ _id: email })
+  const reminded = (doc?.items ?? []).filter((i) => i.remind).slice(0, MAX_REFRESH)
+  await Promise.all(
+    reminded.map(async (item) => {
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_TMDB_API_URL}/${item.mediaType}/${item.id}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`,
+          { next: { revalidate: 21600 } }
+        )
+        if (!res.ok) return
+        const data = await res.json()
+        const date = str(item.mediaType === 'movie' ? data.release_date : data.first_air_date, 20)
+        if (date === item.releaseDate) return
+        await lists.updateOne(
+          { _id: email, items: { $elemMatch: { id: item.id, mediaType: item.mediaType } } },
+          { $set: { 'items.$.releaseDate': date } }
+        )
+      } catch {} // keep the old date; the next load tries again
+    })
+  )
+}
+
+export const GET = () => withUser(refreshReminders)
 
 // body: { items: Film[] } — adds them to the top, skipping ones already saved
 export const POST = async (req: NextRequest) => {

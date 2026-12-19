@@ -33,7 +33,7 @@ export default function Home() {
   const [recent, setRecent] = useState<Film[]>([])
   const { list: myList, mark } = useMyList()
   // titles I asked to be reminded of that have come out since
-  const outNow = myList.filter((f) => f.remind && !isUpcoming(f))
+  const outNow = myList.filter((f) => f.remind && f.releaseDate && !isUpcoming(f)) // no date = TMDB moved it to TBA
 
   useEffect(() => setRecent(readRecent()), []) // localStorage: only after the page is in the browser
   const [topRatedMovie, setTopRatedMovie] = useState<Film[]>([])
