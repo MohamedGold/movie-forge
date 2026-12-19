@@ -16,7 +16,6 @@ import {
   getTopRated,
   getTrailers,
   getTrendings,
-  getRecommendations,
   discover,
 } from '@/api/tmdb-api'
 import { isFilm, mergeFilms, tmdbImageSrc } from '@/utilts'
@@ -36,26 +35,6 @@ export default function Home() {
   // titles I asked to be reminded of that have come out since
   const outNow = myList.filter((f) => f.remind && !isUpcoming(f))
 
-  // titles like the newest one in My List (the list is newest first), minus what's saved already
-  const seed = myList[0]
-  const [becauseSaved, setBecauseSaved] = useState<Film[]>([])
-  useEffect(() => {
-    if (!seed) return setBecauseSaved([])
-    const key = `because-${seed.mediaType}-${seed.id}`
-    const cached = sessionStorage.getItem(key)
-    if (cached) return setBecauseSaved(JSON.parse(cached))
-    let live = true
-    getRecommendations(seed.mediaType, seed.id).then((films) => {
-      if (!live) return
-      setBecauseSaved(films)
-      sessionStorage.setItem(key, JSON.stringify(films))
-    })
-    return () => {
-      live = false
-    }
-  }, [seed?.mediaType, seed?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const saved = new Set(myList.map((f) => `${f.mediaType}-${f.id}`))
-  const suggestions = becauseSaved.filter((f) => f.posterPath && !saved.has(`${f.mediaType}-${f.id}`))
   useEffect(() => setRecent(readRecent()), []) // localStorage: only after the page is in the browser
   const [topRatedMovie, setTopRatedMovie] = useState<Film[]>([])
 
@@ -274,24 +253,6 @@ export default function Home() {
         </Slider>
       </Section>
 
-      <Section title={seed ? `Because you saved ${seed.title}` : ''} hidden={suggestions.length === 0}>
-        <Slider sliderKey="because-saved-slider" isMoviesCard={true}>
-          {suggestions.map((film) => (
-            <Card
-              key={`${film.mediaType}-${film.id}`}
-              onClick={() => goToDetailPage(film)}
-              title={film.title}
-              film={film}
-              imageSrc={tmdbImageSrc(film.posterPath)}
-              rating={film.rating}
-              genreIds={film.genreIds}
-              views={film.views}
-              mediaType={film.mediaType}
-              releaseDate={film.releaseDate}
-            ></Card>
-          ))}
-        </Slider>
-      </Section>
 
       {/* titles opened on this device, newest first */}
       <Section
