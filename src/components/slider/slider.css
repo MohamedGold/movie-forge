@@ -8,6 +8,7 @@
   background: rgb(0 0 0 / 0.55);
   backdrop-filter: blur(6px);
   transition: background-color 0.2s, opacity 0.2s;
+  user-select: none; /* fast clicks are a double click: don't select the title next to the arrow */
 }
 
 .swiper-button-prev:hover,
