@@ -7,6 +7,7 @@ interface Props extends CustomComponentProps {
   src: string
   fallbackSrc?: string
   alt?: string
+  priority?: boolean // first thing on screen (hero, detail page): load now, not when scrolled to
 }
 
 export default function Image(props: Props) {
@@ -38,13 +39,19 @@ export default function Image(props: Props) {
     >
       {props.src && !imageError ? (
         <>
-        {!loaded && <div className="skeleton absolute inset-0" aria-hidden />}
+        {/* stays under the image and fades with it, so nothing flashes in between */}
+        <div
+          className={`skeleton absolute inset-0 transition-opacity duration-500 ${loaded ? 'opacity-0' : 'opacity-100'}`}
+          aria-hidden
+        />
         <img
           key={useFallback ? props.fallbackSrc : props.src}
           src={useFallback ? props.fallbackSrc : props.src}
           alt={props.alt || ''}
-          className={`w-full h-full object-cover transition-opacity duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
-          loading="lazy"
+          className={`relative w-full h-full object-cover transition-opacity duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          loading={props.priority ? 'eager' : 'lazy'}
+          // lowercase: React 18 passes it through to the tag as is
+          {...(props.priority && { fetchpriority: 'high' })}
           draggable={false}
           onError={onFail}
           // YouTube answers a missing maxresdefault with a 120x90 placeholder instead of an error

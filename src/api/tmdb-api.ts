@@ -1,4 +1,5 @@
 import { countryParams } from '@/countries'
+import { certParams, toAge } from '@/ages'
 import { Cast, Episode, Film, Genre, Person, Season, Trailer } from '@/interfaces'
 import { MediaType } from '@/types'
 import { formatResult } from '@/utilts'
@@ -114,7 +115,8 @@ export const getTopRated = async (
   genreId?: string, // genreId is optional
   country?: string,
   anime?: boolean,
-  release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {}
+  release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {},
+  cert?: string
 ): Promise<{
   films: Film[]
   totalPages: number
@@ -122,7 +124,7 @@ export const getTopRated = async (
   try {
     const span = releaseParams(mediaType, release)
     // Use /discover endpoint only if a genreId is specified
-    const endpoint = genreId || country || anime || Object.keys(span).length
+    const endpoint = genreId || country || anime || cert || Object.keys(span).length
       ? `/discover/${mediaType}`
       : `/${mediaType}/top_rated`
 
@@ -131,8 +133,8 @@ export const getTopRated = async (
       page,
     }
 
-    if (genreId || country || anime || Object.keys(span).length) {
-      Object.assign(params, span)
+    if (genreId || country || anime || cert || Object.keys(span).length) {
+      Object.assign(params, span, certParams(cert))
       // Apply the genre filter with proper sorting for top-rated
       Object.assign(params, genreParams(mediaType, idsOf(genreId), anime))
       params.sort_by = 'vote_average.desc' // Sort by vote_average to fetch top-rated results
@@ -341,35 +343,22 @@ export const getGenres = async (mediaType: MediaType): Promise<Genre[]> => {
     throw error // Re-throw the error after logging it
   }
 }
-// Ratings as the youngest age they allow: +13, +18, All ages. NR (not rated) and unknown ones give nothing
-const AGES: Record<string, string> = {
-  G: 'All ages', 'TV-G': 'All ages', 'TV-Y': 'All ages', U: 'All ages', ALL: 'All ages', AL: 'All ages', TP: 'All ages',
-  PG: 'Parental guidance', 'TV-PG': 'Parental guidance', 'TV-Y7': '+7', 'PG-13': '+13', 'TV-14': '+14',
-  R: '+17', 'TV-MA': '+17', 'NC-17': '+18', '12A': '+12', R18: '+18',
-}
-const toAge = (rating?: string) => {
-  const r = rating?.trim().toUpperCase()
-  if (!r) return undefined
-  if (AGES[r]) return AGES[r]
-  const n = r.match(/^(\d{1,2})\+?$/)?.[1] // most countries rate by age already: 12, 15, 18
-  return n ? (+n === 0 ? 'All ages' : `+${+n}`) : undefined
-}
-
 // The US rating when there is one, else the title's own country's
-const ageRating = (data: any, mediaType: MediaType): string | undefined => {
+const ageRating = (data: any, mediaType: MediaType): { label: string; cert: string } | undefined => {
   const order = ['US', ...(data.origin_country ?? []), 'GB']
   if (mediaType === 'tv') {
     const list: { iso_3166_1: string; rating: string }[] = data.content_ratings?.results ?? []
     for (const c of order) {
-      const r = toAge(list.find((x) => x.iso_3166_1 === c)?.rating)
-      if (r) return r
+      const code = list.find((x) => x.iso_3166_1 === c)?.rating
+      const label = toAge(code)
+      if (label) return { label, cert: `${c}:${code}` }
     }
     return undefined
   }
   const list: { iso_3166_1: string; release_dates: { certification: string }[] }[] = data.release_dates?.results ?? []
   for (const c of order) {
-    const r = list.find((x) => x.iso_3166_1 === c)?.release_dates.map((d) => toAge(d.certification)).find(Boolean)
-    if (r) return r
+    const code = list.find((x) => x.iso_3166_1 === c)?.release_dates.map((d) => d.certification).find((x) => toAge(x))
+    if (code) return { label: toAge(code)!, cert: `${c}:${code}` }
   }
   return undefined
 }
@@ -400,7 +389,9 @@ export const getDetail = async (
     film.runtime = data.runtime || data.episode_run_time?.[0] || undefined
     film.seasonCount = data.number_of_seasons
     film.episodeCount = data.number_of_episodes
-    film.ageRating = ageRating(data, mediaType)
+    const age = ageRating(data, mediaType)
+    film.ageRating = age?.label
+    film.ageCert = age?.cert
     if (data.belongs_to_collection) film.collection = { id: data.belongs_to_collection.id, name: data.belongs_to_collection.name }
     const arabic: string | undefined = data.translations?.translations
       ?.filter((t: any) => t.iso_639_1 === 'ar')
@@ -601,7 +592,8 @@ export const discover = async (
   genreId?: string, // Add genreId as an optional parameter
   country?: string, // TMDB origin country code, e.g. KR
   anime?: boolean,
-  release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {}
+  release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {},
+  cert?: string // age rating, "US:PG-13"
 ): Promise<{
   films: Film[]
   totalPages: number
@@ -619,6 +611,7 @@ export const discover = async (
         ...genreParams(mediaType, idsOf(genreId), anime),
         ...countryParams(country),
         ...releaseParams(mediaType, release),
+        ...certParams(cert),
       },
     })
 
@@ -693,6 +686,8 @@ export type PickFilters = {
   country?: string // TMDB origin country code; Discover only (saved titles don't carry one)
   yearFrom?: number // release years, both ends included; either can be left open
   yearTo?: number
+  person?: { id: number; name: string } // titles this actor is in; Discover only
+  cert?: string // age rating, "US:PG-13"; Discover only
 }
 
 const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
@@ -760,12 +755,104 @@ export const withSeriesTags = async <T extends Pick<Film, 'id' | 'mediaType'>>(i
 
 // Well-rated titles that match the filters, from a random results page, shuffled.
 // Used by Pick for Me: the solo reel in the browser and the friends room on the server.
+export type PersonHit = { id: number; name: string; photo: string; knownFor: string }
+
+// A name's consonants, vowels and doubled letters dropped: Ahmed / Ahmad -> hmd, Mohamed / Muhammad -> mhmd, Ezz / Ez -> z
+const skeleton = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z ]/g, '')
+    .replace(/[aeiouy]/g, '')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+// Actors for the Pick for Me search box. Spelling needn't be exact (like the main search):
+// Arabic is tried with and without hamza (احمد عز), English names by their consonants (Ahmed Ezz finds Ahmad Ezz)
+export const searchPeople = async (query: string): Promise<PersonHit[]> => {
+  const arabic = ARABIC.test(query)
+  const words = query.trim().split(/\s+/)
+  const queries = arabic ? arabicSpellings(query) : [query.trim(), ...(words.length > 1 ? words.filter((w) => w.length >= 3) : [])]
+  try {
+    const pages = await Promise.all(
+      queries.slice(0, 6).map((q) =>
+        axiosClient
+          .get<{ results: any[] }>('/search/person', { params: { query: q } })
+          .then((r) => r.data.results)
+          .catch(() => [])
+      )
+    )
+    const seen = new Set<number>()
+    const people = pages.flat().filter((p) => p.known_for_department === 'Acting' && !seen.has(p.id) && !!seen.add(p.id))
+    // how well a name fits what was typed: all of it, then word by word
+    const typed = arabic ? normalizeArabic(query).replace(/ /g, '') : skeleton(query)
+    const typedWords = (arabic ? normalizeArabic(query) : skeleton(query)).split(' ').filter(Boolean)
+    const score = (p: any) => {
+      const names: string[] = [p.name, p.original_name].filter(Boolean)
+      let best = 0
+      for (const n of names) {
+        const mine = ARABIC.test(n) ? normalizeArabic(n) : skeleton(n)
+        if (mine.replace(/ /g, '') === typed) best = Math.max(best, 100)
+        const got = typedWords.filter((w) => mine.split(' ').some((m) => m === w || (w.length > 2 && m.startsWith(w)))).length
+        best = Math.max(best, got * 10)
+      }
+      return best
+    }
+    const ranked = people
+      .map((p) => ({ p, s: score(p) }))
+      // a single exact search found them by itself (an aka name, say); word searches must match the words
+      .filter(({ s }) => s > 0 || queries.length === 1 || arabic)
+      .sort((a, b) => b.s - a.s || b.p.popularity - a.p.popularity)
+      .slice(0, 6)
+    // Arab actors show their Arabic name, typed in either language (like the main search)
+    return Promise.all(
+      ranked.map(async ({ p }) => ({
+        id: p.id,
+        name: (p.known_for?.some((k: any) => k.original_language === 'ar') && (await arabicName(p.id))) || p.name,
+        photo: p.profile_path,
+        knownFor: (p.known_for ?? []).map((k: any) => (k.original_language === 'ar' && (k.original_title || k.original_name)) || k.title || k.name).filter(Boolean).slice(0, 2).join(', '),
+      }))
+    )
+  } catch (error) {
+    console.error(error)
+    return []
+  }
+}
+
+// What the actor acted in (not talk shows or playing themselves) that fits the other filters
+const personCandidates = async (f: PickFilters, person: number, count: number): Promise<Film[]> => {
+  try {
+    const { data } = await axiosClient.get<{ cast: any[] }>(`/person/${person}/${f.mediaType === 'tv' ? 'tv' : 'movie'}_credits`)
+    const today = new Date().toISOString().slice(0, 10)
+    const seen = new Set<number>()
+    const films = data.cast
+      .filter((c) => !/\b(self|himself|herself|narrator)\b/i.test(c.character ?? '') && !(c.genre_ids ?? []).some((g: number) => NOT_ACTING_GENRES.includes(g)))
+      .filter((c) => !seen.has(c.id) && seen.add(c.id))
+      .map((c) => formatResult(c, f.mediaType))
+      .filter((film) => film.posterPath && film.releaseDate && film.releaseDate <= today && matchesFilters(film, f))
+      .sort((a, b) => b.views - a.views)
+      .slice(0, 30) // the ones people know
+    for (let i = films.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[films[i], films[j]] = [films[j], films[i]]
+    }
+    return films.slice(0, count)
+  } catch (error) {
+    console.error(error)
+    return []
+  }
+}
+
 export const pickCandidates = async (f: PickFilters, count: number): Promise<Film[]> => {
+  if (f.person) return personCandidates(f, f.person.id, count)
   const params: Record<string, string | number> = {
     sort_by: 'popularity.desc',
     'vote_average.gte': 6.5,
     'vote_count.gte': f.mediaType === 'movie' ? 300 : 100,
   }
+  Object.assign(params, certParams(f.cert))
   if (f.country) {
     Object.assign(params, countryParams(f.country))
     // a country's own titles: all of them, most popular first; few people rate Egyptian films on TMDB

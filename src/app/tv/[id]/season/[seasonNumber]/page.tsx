@@ -43,7 +43,7 @@ export default function Season() {
       {/* poster and text */}
       <Section className="-mt-[75px] flex items-center relative z-10 mobile:block ">
         <Image
-          src={tmdbImageSrc(season.posterPath)}
+          src={tmdbImageSrc(season.posterPath, 'w500')}
           alt=""
           className="w-[150px] max-w-[150px] min-w-[200px] min-h-[200px] h-[250px] mobile:mx-auto  "
         ></Image>

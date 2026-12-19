@@ -14,6 +14,7 @@ interface Props {
   onClick: () => void
   onPlayTrailer?: () => void
   genresIds?: number[]
+  priority?: boolean // the first slide: it is the page's biggest picture
 }
 
 export default function TrendingsHero(props: Props) {
@@ -48,6 +49,7 @@ export default function TrendingsHero(props: Props) {
         <div className="absolute inset-0 bg-gradient-to-r from-body via-transparent  to-body overlay-slick-hero"></div>
         <Image
           src={tmdbImageSrc(props.film.coverPath, 'w1280')}
+          priority={props.priority}
           className="rounded-0  rounded-none"
           alt=""
         />

@@ -10,7 +10,7 @@ const MAX_ITEMS = 500
 
 type Item = Pick<
   Film,
-  'id' | 'mediaType' | 'title' | 'posterPath' | 'genreIds' | 'rating' | 'views' | 'releaseDate' | 'originalLanguage' | 'watched'
+  'id' | 'mediaType' | 'title' | 'posterPath' | 'genreIds' | 'rating' | 'views' | 'releaseDate' | 'originalLanguage' | 'watched' | 'remind' | 'originCountry'
 >
 type ListDoc = { _id: string; items: Item[]; updatedAt: Date }
 
@@ -33,7 +33,20 @@ const clean = (raw: any): Item | null => {
     views: num(raw.views),
     releaseDate: str(raw.releaseDate, 20),
     originalLanguage: str(raw.originalLanguage, 10), // tells anime (ja) from other animation
+    originCountry: Array.isArray(raw.originCountry) ? raw.originCountry.filter((c: unknown) => typeof c === 'string' && /^[A-Z]{2}$/.test(c)).slice(0, 5) : [],
+    ...(raw.remind === true && { remind: true }),
   }
+}
+
+const addCountry = async (item: Item) => {
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_TMDB_API_URL}/${item.mediaType}/${item.id}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`,
+      { next: { revalidate: 86400 } }
+    )
+    const codes = res.ok ? (await res.json()).origin_country : null
+    if (Array.isArray(codes)) item.originCountry = codes.filter((c: unknown) => typeof c === 'string' && /^[A-Z]{2}$/.test(c)).slice(0, 5)
+  } catch {} // saved without a country; nothing else depends on it
 }
 
 const withUser = async (
@@ -67,6 +80,8 @@ export const POST = async (req: NextRequest) => {
   if (!items.length) return NextResponse.json({ error: 'Nothing to add' }, { status: 400 })
 
   return withUser(async (lists, email) => {
+    // movie cards don't know their country: look it up for a heart tap or two (not a whole imported list)
+    if (items.length <= 5) await Promise.all(items.filter((i) => !i.originCountry?.length).map(addCountry))
     await lists.updateOne(
       { _id: email },
       { $setOnInsert: { items: [] } },
@@ -86,7 +101,7 @@ export const POST = async (req: NextRequest) => {
   })
 }
 
-// body: { id, mediaType, watched } marks one title as watched or not
+// body: { id, mediaType, watched?, remind? } sets those marks on one title
 export const PATCH = async (req: NextRequest) => {
   const body = await req.json().catch(() => null)
   const id = body?.id
@@ -97,7 +112,13 @@ export const PATCH = async (req: NextRequest) => {
   return withUser(async (lists, email) => {
     await lists.updateOne(
       { _id: email, items: { $elemMatch: { id, mediaType } } },
-      { $set: { 'items.$.watched': body.watched === true, updatedAt: new Date() } }
+      {
+        $set: {
+          ...(typeof body.watched === 'boolean' && { 'items.$.watched': body.watched }),
+          ...(typeof body.remind === 'boolean' && { 'items.$.remind': body.remind }),
+          updatedAt: new Date(),
+        },
+      }
     )
   })
 }

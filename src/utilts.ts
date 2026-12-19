@@ -41,7 +41,8 @@ export const isFilm = (film: any): film is Film => {
 }
 
 // TMDB sizes: w185 (cast), w500 (posters), w1280 (backdrops); 'original' is up to 4K and far too heavy for cards
-export const tmdbImageSrc = (path: string, size = 'w500') => {
+// w342: the size a card shows at (w500 was 2-3x the bytes for the same look); big posters ask for w500
+export const tmdbImageSrc = (path: string, size = 'w342') => {
   if (!path) return ''
   return `https://image.tmdb.org/t/p/${size}${path}`
 }

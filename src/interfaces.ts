@@ -36,9 +36,11 @@ export interface Film {
   runtime?: number // minutes
   seasonCount?: number
   episodeCount?: number
-  ageRating?: string // PG-13, TV-MA, 18...
+  ageRating?: string // +13, +18, All ages
+  ageCert?: string // the code behind it, "US:PG-13": links to that filter
   collection?: { id: number; name: string }
   watched?: boolean // My List only
+  remind?: boolean // My List only: not out yet, tell me when it is
   posterPath: string
   coverPath: string
   genreIds: number[]

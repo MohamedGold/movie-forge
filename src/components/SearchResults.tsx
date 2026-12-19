@@ -101,7 +101,7 @@ export default function SearchResults(props: Props) {
                 <div className="grid aspect-[2/3] w-12 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.04] text-white/30 ring-1 ring-white/10">
                   {/* the shared Image's 'No image available' text doesn't fit a thumbnail this small */}
                   {film.posterPath ? (
-                    <Image alt="" src={tmdbImageSrc(film.posterPath)} className="rounded-md" />
+                    <Image alt="" src={tmdbImageSrc(film.posterPath, 'w92')} className="rounded-md" />
                   ) : (film.mediaType as string) === 'person' ? (
                     <MdPerson size={24} />
                   ) : (

@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
 import Slider from '../components/slider/slider'
 import Card from '@/components/Card'
 import { clearRecent, readRecent } from '@/recent'
+import { useMyList } from '@/myList'
+import { isUpcoming } from '@/components/MyListButton'
 import { useRouter } from 'next/navigation'
 import {
   getInTheaters,
@@ -27,6 +29,9 @@ export default function Home() {
   const [popular, setPopular] = useState<Film[]>([])
   const [topRatedTv, setTopRatedTv] = useState<Film[]>([])
   const [recent, setRecent] = useState<Film[]>([])
+  const { list: myList, mark } = useMyList()
+  // titles I asked to be reminded of that have come out since
+  const outNow = myList.filter((f) => f.remind && !isUpcoming(f))
   useEffect(() => setRecent(readRecent()), []) // localStorage: only after the page is in the browser
   const [topRatedMovie, setTopRatedMovie] = useState<Film[]>([])
 
@@ -192,6 +197,7 @@ export default function Home() {
                 <TrendingsHero
                   film={film}
                   genresIds={film.genreIds}
+                  priority={i === 0}
                   onClick={() => goToDetailPage(film)}
                   onPlayTrailer={() => playTrailer(film)}
                 />
@@ -199,6 +205,33 @@ export default function Home() {
               </div>
             ))
           }
+        </Slider>
+      </Section>
+
+      <Section title="Out now from your reminders" hidden={outNow.length === 0}>
+        <Slider sliderKey="reminders-slider" isMoviesCard={true}>
+          {outNow.map((film) => (
+            <div key={`${film.mediaType}-${film.id}`} className="flex flex-col">
+              <Card
+                onClick={() => goToDetailPage(film)}
+                title={film.title}
+                film={film}
+                imageSrc={tmdbImageSrc(film.posterPath)}
+                rating={film.rating}
+                genreIds={film.genreIds}
+                views={film.views}
+                mediaType={film.mediaType}
+                releaseDate={film.releaseDate}
+              ></Card>
+              {/* it stays in My List; only the reminder goes */}
+              <button
+                onClick={() => mark(film, { remind: false })}
+                className="-mt-1 self-center rounded-full px-3 py-0.5 text-xs font-medium text-white/60 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white"
+              >
+                Got it
+              </button>
+            </div>
+          ))}
         </Slider>
       </Section>
 

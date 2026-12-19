@@ -10,6 +10,9 @@ import { useRouter } from 'next/navigation'
 import { FcGoogle } from 'react-icons/fc'
 import { MdCheckCircle, MdDeleteSweep, MdFavoriteBorder, MdRadioButtonUnchecked } from 'react-icons/md'
 import { useState } from 'react'
+import { isUpcoming } from '@/components/MyListButton'
+import { useGlobalContext } from '@/app/RootLayout'
+import { placeName } from '@/countries'
 import { Film } from '@/interfaces'
 
 const KINDS = [['all', 'All'], ['movie', 'Movies'], ['tv', 'TV'], ['anime', 'Anime']] as const
@@ -101,6 +104,7 @@ export default function MyList() {
           </div>
         ) : (
           <>
+          {list.length >= 3 && <Stats list={list} />}
           <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 px-3 mobile:justify-center">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type">
               {KINDS.map(([k, label]) => (
@@ -146,6 +150,11 @@ export default function MyList() {
                 mediaType={film.mediaType}
                 releaseDate={film.releaseDate}
               />
+              {isUpcoming(film) ? (
+                <p className={`-mt-1 mb-3 self-center text-xs font-medium ${film.remind ? 'text-indigo-300' : 'text-white/55'}`}>
+                  {film.remind ? '🔔 ' : ''}Comes out {new Date(film.releaseDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </p>
+              ) : (
               <button
                 onClick={() => setWatched(film, !film.watched)}
                 aria-pressed={!!film.watched}
@@ -156,12 +165,69 @@ export default function MyList() {
                 {film.watched ? <MdCheckCircle size={14} /> : <MdRadioButtonUnchecked size={14} />}
                 {film.watched ? 'Watched' : 'Mark watched'}
               </button>
+              )}
               </div>
             ))}
           </div>
           </>
         )}
       </Section>
+    </div>
+  )
+}
+
+// most common values, most first
+const top = (values: (string | undefined)[], n: number) => {
+  const counts = new Map<string, number>()
+  values.forEach((v) => v && counts.set(v, (counts.get(v) ?? 0) + 1))
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n)
+}
+
+// What the list says about me: how much is watched, what kinds, genres and countries
+function Stats({ list }: { list: Film[] }) {
+  const { genres } = useGlobalContext()
+  const watched = list.filter((f) => f.watched).length
+  const anime = list.filter(isAnime).length
+  const movies = list.filter((f) => f.mediaType === 'movie' && !isAnime(f)).length
+  const genreName = (f: Film, id: number) => genres[f.mediaType]?.find((g) => g.id === id)?.name
+  const topGenres = top(list.flatMap((f) => (f.genreIds ?? []).map((id) => genreName(f, id))), 3)
+  // older saves have no country: only count once enough titles carry one
+  const withCountry = list.filter((f) => f.originCountry?.length)
+  const topCountry = withCountry.length >= 3 ? top(withCountry.map((f) => f.originCountry![0]), 1)[0] : undefined
+  const rated = list.filter((f) => f.rating)
+  const avg = rated.length ? rated.reduce((s, f) => s + f.rating!, 0) / rated.length : 0
+  const pct = Math.round((watched / list.length) * 100)
+
+  const box = 'flex flex-col gap-1 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/[0.07]'
+  const label = 'text-xs font-semibold uppercase tracking-widest text-indigo-300'
+  return (
+    <div className="mb-6 grid grid-cols-4 gap-3 px-3 tab:grid-cols-2 mobile:grid-cols-1">
+      <div className={box}>
+        <span className={label}>Watched</span>
+        <span className="text-xl font-bold">
+          {watched} <span className="text-base font-medium text-white/55">of {list.length}</span>
+        </span>
+        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10" aria-label={`${pct}% watched`}>
+          <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <div className={box}>
+        <span className={label}>What&apos;s in it</span>
+        <span className="text-sm font-medium text-white/85">
+          {movies} movies · {list.length - movies - anime} TV · {anime} anime
+        </span>
+        {!!avg && <span className="text-sm text-white/60">Average rating ★ {avg.toFixed(1)}</span>}
+      </div>
+      <div className={box}>
+        <span className={label}>Favorite genres</span>
+        <span className="text-sm font-medium text-white/85">{topGenres.map(([g]) => g).join(', ') || '-'}</span>
+      </div>
+      <div className={box}>
+        <span className={label}>Top country</span>
+        <span className="text-sm font-medium text-white/85">
+          {topCountry ? `${placeName(topCountry[0])} (${topCountry[1]})` : 'Add a few more titles to see it'}
+        </span>
+      </div>
     </div>
   )
 }

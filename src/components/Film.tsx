@@ -27,9 +27,10 @@ import {
 import { useGlobalContext } from '@/app/RootLayout'
 import Loading from './Loading'
 import TrailerModal from './TrailerModal'
-import MyListButton from './MyListButton'
+import MyListButton, { isUpcoming, RemindButton } from './MyListButton'
 import CountryBadge from './CountryBadge'
 import { addRecent } from '@/recent'
+import Link from 'next/link'
 
 interface Props {
   mediaType: MediaType
@@ -94,7 +95,7 @@ export default function Film(props: Props) {
 
   // movie and tv ids overlap, so the cache key needs the media type
   // v2: the record now carries runtime, age rating and series
-  const cacheKey = `film-data-v3-${props.mediaType}-${id}`
+  const cacheKey = `film-data-v4-${props.mediaType}-${id}`
 
   const fetchFilmDetails = async () => {
     setFilm(undefined)
@@ -189,7 +190,7 @@ export default function Film(props: Props) {
       />
 
       <div className="h-[300px] left-0 right-0 top-0 relative [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
-        <Image src={tmdbImageSrc(film.coverPath, 'w1280')} alt="" className="rounded-none" />
+        <Image src={tmdbImageSrc(film.coverPath, 'w1280')} alt="" className="rounded-none" priority />
         {/* the mask fades it into the page; these darken it so the title reads on bright backdrops */}
         <div className="absolute inset-0 bg-black/35"></div>
         <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/25 to-transparent mobile:hidden"></div>
@@ -198,7 +199,8 @@ export default function Film(props: Props) {
       {/* text pinned a little under the poster top: centering it made the title jump up when "where to watch" loaded below */}
       <Section className="-mt-[150px] flex items-start relative z-10 mobile:block">
         <Image
-          src={tmdbImageSrc(film.posterPath)}
+          src={tmdbImageSrc(film.posterPath, 'w500')}
+          priority
           alt=""
           // taller from tablets up, so the poster spans the title-to-"where to watch" column beside it
           className="w-[200px] max-w-[200px] min-w-[200px] min-h-[300px] h-[300px] md:w-[240px] md:max-w-[240px] md:min-w-[240px] md:min-h-[360px] md:h-[360px] lg:w-[280px] lg:max-w-[280px] lg:min-w-[280px] lg:min-h-[420px] lg:h-[420px] rounded-xl shadow-2xl shadow-black/60 ring-1 ring-white/10 mobile:mx-auto"
@@ -219,10 +221,15 @@ export default function Film(props: Props) {
             ))}
           </ul>
           <div className="flex items-center gap-1 mobile:mx-auto">
-            <span className="capitalize mr-2">{film.mediaType}</span>
+            <span className="mr-2">{film.mediaType === 'tv' ? 'TV' : 'Movie'}</span>
             <CountryBadge codes={film.originCountry} linkTo={film.mediaType} className="mr-2 text-xs" />
-            <MdStar className="text-yellow-300" />
-            <span>{film.rating?.toFixed(1)}</span>
+            {/* not rated yet (upcoming): no 0.0 */}
+            {!!film.rating && (
+              <>
+                <MdStar className="text-yellow-300" />
+                <span>{film.rating.toFixed(1)}</span>
+              </>
+            )}
 
           </div>
           <div className="flex items-center gap-1 mobile:mx-auto">
@@ -247,9 +254,14 @@ export default function Film(props: Props) {
               {film.ageRating && (
                 <span className="ml-3 flex items-center gap-1.5">
                   Age rating:
-                  <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30">
+                  {/* opens more titles with this rating */}
+                  <Link
+                    href={`/${film.mediaType === 'tv' ? 'tv' : 'movies'}?cert=${encodeURIComponent(film.ageCert ?? '')}`}
+                    title={`More ${film.mediaType === 'tv' ? 'TV shows' : 'movies'} rated ${film.ageRating}`}
+                    className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30 transition hover:bg-indigo-600/40"
+                  >
                     {film.ageRating}
-                  </span>
+                  </Link>
                 </span>
               )}
             </div>
@@ -284,6 +296,7 @@ export default function Film(props: Props) {
               </button>
             )}
             <MyListButton film={film} variant="full" />
+            {isUpcoming(film) && <RemindButton film={film} />}
             <button
               type="button"
               onClick={share}

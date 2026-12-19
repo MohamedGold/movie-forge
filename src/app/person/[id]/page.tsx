@@ -96,7 +96,7 @@ export default function PersonDetails() {
     <div className="min-h-[100vh]">
       <Section className="flex items-start gap-6 pt-10 mobile:block">
         <Image
-          src={tmdbImageSrc(person.profilePath)}
+          src={tmdbImageSrc(person.profilePath, 'w500')}
           alt={person.name}
           className="h-[300px] min-h-[300px] w-[200px] min-w-[200px] max-w-[200px] mobile:mx-auto"
         />

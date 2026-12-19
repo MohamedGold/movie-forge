@@ -1,7 +1,7 @@
 'use client'
 import { Film } from '@/interfaces'
 import { useMyList } from '@/myList'
-import { MdFavorite, MdFavoriteBorder } from 'react-icons/md'
+import { MdFavorite, MdFavoriteBorder, MdNotificationsActive, MdNotificationsNone } from 'react-icons/md'
 
 interface Props {
   film: Film
@@ -55,6 +55,34 @@ export default function MyListButton({ film, variant = 'icon', corner }: Props) 
       }`}
     >
       {saved ? <MdFavorite className="text-rose-400" size={17} /> : <MdFavoriteBorder size={17} />}
+    </button>
+  )
+}
+
+// Not out yet: save it with a reminder; the home page says when it comes out
+export const isUpcoming = (film: Pick<Film, 'releaseDate'>) => !!film.releaseDate && Date.parse(film.releaseDate) > Date.now()
+
+export function RemindButton({ film }: { film: Film }) {
+  const { get, toggle, mark } = useMyList()
+  const saved = get(film)
+  const on = !!saved?.remind
+  const date = new Date(film.releaseDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        if (!saved) toggle({ ...film, remind: true })
+        else mark(film, { remind: !on })
+      }}
+      aria-pressed={on}
+      title={`Comes out ${date}`}
+      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 backdrop-blur-sm transition ${
+        on ? 'bg-indigo-600/30 text-indigo-100 ring-indigo-400/60 hover:bg-indigo-600/40' : 'bg-white/10 text-white ring-white/30 hover:bg-white/20'
+      }`}
+    >
+      {on ? <MdNotificationsActive size={18} className="text-indigo-300" /> : <MdNotificationsNone size={18} />}
+      {on ? 'Reminder on' : 'Remind me'}
     </button>
   )
 }
