@@ -296,7 +296,7 @@ export default function Film(props: Props) {
               </button>
             )}
             <MyListButton film={film} variant="full" />
-            {isUpcoming(film) && <RemindButton film={film} />}
+            {isUpcoming(film) && <RemindButton film={film} withDate />}
             <button
               type="button"
               onClick={share}

@@ -62,7 +62,8 @@ export default function MyListButton({ film, variant = 'icon', corner }: Props) 
 // Not out yet: save it with a reminder; the home page says when it comes out
 export const isUpcoming = (film: Pick<Film, 'releaseDate'>) => !!film.releaseDate && Date.parse(film.releaseDate) > Date.now()
 
-export function RemindButton({ film }: { film: Film }) {
+// withDate: the title page has no date of its own next to the button (Coming Soon does)
+export function RemindButton({ film, withDate = false }: { film: Film; withDate?: boolean }) {
   const { get, toggle, mark } = useMyList()
   const saved = get(film)
   const on = !!saved?.remind
@@ -76,7 +77,7 @@ export function RemindButton({ film }: { film: Film }) {
         else mark(film, { remind: !on })
       }}
       aria-pressed={on}
-      title={`Comes out ${date}`}
+      title={on ? 'Reminder on: tap to turn it off' : `Comes out ${date}`}
       // the bell is amber: the one warm accent on the site, for "comes out soon"; hover warms the whole button
       className={`group/remind flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 backdrop-blur-sm transition ${
         on
@@ -89,7 +90,22 @@ export function RemindButton({ film }: { film: Film }) {
       ) : (
         <MdNotificationsNone size={18} className="text-amber-400/90 transition group-hover/remind:-rotate-12 group-hover/remind:text-amber-400" />
       )}
-      {on ? 'Reminder on' : 'Remind me'}
+      {withDate ? (
+        on ? (
+          <span className="whitespace-nowrap">Comes out {date}</span>
+        ) : (
+          <>
+            Remind me
+            <span className="whitespace-nowrap border-l border-white/20 pl-2 text-xs font-medium text-white/55 transition group-hover/remind:text-amber-100/75">
+              {date}
+            </span>
+          </>
+        )
+      ) : on ? (
+        'Reminder on'
+      ) : (
+        'Remind me'
+      )}
     </button>
   )
 }
