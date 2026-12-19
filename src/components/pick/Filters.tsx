@@ -1,6 +1,7 @@
 'use client'
 import { COUNTRIES } from '@/countries'
 import { AGE_OPTIONS } from '@/ages'
+import { MIN_RATINGS, ratingLabel } from '@/ratings'
 import ReleaseYears from '@/components/ReleaseYears'
 import { ANIME, PersonHit, PickFilters, searchPeople } from '@/api/tmdb-api'
 import { useGlobalContext } from '@/app/RootLayout'
@@ -149,6 +150,21 @@ export default function Filters({
             </div>
           </section>
         )}
+
+        {/* every source: Discover asks TMDB, My List and an actor's titles are checked by their score */}
+        <section className="flex flex-col gap-3 p-5 mobile:p-4">
+          <h3 className={HEADING}>Rating</h3>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button className={pill(!value.minRating)} onClick={() => onChange({ ...value, minRating: undefined })}>
+              Any
+            </button>
+            {MIN_RATINGS.map((min) => (
+              <button key={min} className={pill(value.minRating === min)} onClick={() => onChange({ ...value, minRating: min })}>
+                {ratingLabel(min)}
+              </button>
+            ))}
+          </div>
+        </section>
 
         <section className="flex flex-col gap-3 p-5 mobile:p-4">
           <h3 className={HEADING}>Released</h3>

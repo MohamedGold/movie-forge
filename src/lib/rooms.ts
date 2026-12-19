@@ -2,6 +2,7 @@ import { Film } from '@/interfaces'
 import { matchesFilters, pickCandidates, PickFilters, withSeriesTags } from '@/api/tmdb-api'
 import { countryName } from '@/countries'
 import { isCert } from '@/ages'
+import { isMinRating } from '@/ratings'
 import { getDb } from './mongodb'
 
 // A Pick for Me room with friends. Lives in MongoDB; Atlas deletes it a day after it was made.
@@ -76,6 +77,7 @@ export const cleanFilters = (raw: any): PickFilters => ({
   ...(!raw?.recent && cleanYear(raw?.yearTo) && { yearTo: cleanYear(raw.yearTo) }),
   ...(raw?.source !== 'lists' && countryName(raw?.country) && !raw?.person && { country: raw.country as string }),
   ...(raw?.source !== 'lists' && !raw?.person && isCert(raw?.cert) && { cert: raw.cert as string }),
+  ...(isMinRating(raw?.minRating) && { minRating: Number(raw.minRating) }),
   ...(raw?.source !== 'lists' &&
     Number.isInteger(raw?.person?.id) &&
     raw.person.id > 0 && { person: { id: raw.person.id as number, name: String(raw.person.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'this actor' } }),

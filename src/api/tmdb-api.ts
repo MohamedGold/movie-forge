@@ -1,5 +1,6 @@
 import { countryParams } from '@/countries'
 import { certParams, toAge } from '@/ages'
+import { ratingParams } from '@/ratings'
 import { Cast, Episode, Film, Genre, Person, Season, Trailer } from '@/interfaces'
 import { MediaType } from '@/types'
 import { formatResult } from '@/utilts'
@@ -596,7 +597,8 @@ export const discover = async (
   country?: string, // TMDB origin country code, e.g. KR
   anime?: boolean,
   release: { recent?: boolean; yearFrom?: number; yearTo?: number } = {},
-  cert?: string // age rating, "US:PG-13"
+  cert?: string, // age rating, "US:PG-13"
+  minRating?: number // ★ 6+, 7+, 8+
 ): Promise<{
   films: Film[]
   totalPages: number
@@ -615,6 +617,7 @@ export const discover = async (
         ...countryParams(country),
         ...releaseParams(mediaType, release),
         ...certParams(cert),
+        ...ratingParams(minRating, mediaType === 'tv' ? 'tv' : 'movie', country),
       },
     })
 
@@ -691,6 +694,7 @@ export type PickFilters = {
   yearTo?: number
   person?: { id: number; name: string } // titles this actor is in; Discover only
   cert?: string // age rating, "US:PG-13"; Discover only
+  minRating?: number // ★ 6+, 7+, 8+; every source
 }
 
 const TWO_YEARS = 2 * 365 * 24 * 3600 * 1000
@@ -719,7 +723,7 @@ const inWindow = (date: string | undefined, w: { recent?: boolean; yearFrom?: nu
 // Does a saved title fit the filters? Used when picking from My List.
 // keywords: a series' tags, fetched by withSeriesTags; until then a tag genre (Horror…) counts as a maybe
 export const matchesFilters = (
-  f: Pick<Film, 'mediaType' | 'genreIds' | 'releaseDate'> & { keywords?: number[] },
+  f: Pick<Film, 'mediaType' | 'genreIds' | 'releaseDate'> & { rating?: number; keywords?: number[] },
   filters: PickFilters
 ) =>
   f.mediaType === filters.mediaType &&
@@ -731,7 +735,8 @@ export const matchesFilters = (
       ? !f.keywords || f.keywords.includes(TV_KEYWORD[g])
       : f.genreIds?.includes(f.mediaType === 'tv' ? TV_GENRE[g] ?? g : g)
   ) &&
-  inWindow(f.releaseDate, filters)
+  inWindow(f.releaseDate, filters) &&
+  (!filters.minRating || (f.rating ?? 0) >= filters.minRating)
 
 // a room's lobby asks every couple of seconds: each series' tags are fetched once
 const seriesTags = new Map<number, Promise<number[] | undefined>>()
@@ -855,12 +860,14 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     'vote_average.gte': 6.5,
     'vote_count.gte': f.mediaType === 'movie' ? 300 : 100,
   }
+  const min = f.minRating ?? 0
+  if (min) params['vote_average.gte'] = min
   Object.assign(params, certParams(f.cert))
   if (f.country) {
     Object.assign(params, countryParams(f.country))
     // a country's own titles: all of them, most popular first; few people rate Egyptian films on TMDB
-    params['vote_count.gte'] = 0
-    params['vote_average.gte'] = 0
+    params['vote_count.gte'] = min ? 10 : 0
+    params['vote_average.gte'] = min
     params[f.mediaType === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = new Date().toISOString().slice(0, 10)
   }
   // every chosen genre, not any of them: Animation + Crime + Drama means all three
@@ -879,7 +886,8 @@ export const pickCandidates = async (f: PickFilters, count: number): Promise<Fil
     // never below rated-by-someone and 5+/10: unrated and badly rated titles aren't worth a movie night
     for (const loose of [{ 'vote_count.gte': 5 }, { 'vote_count.gte': 1, 'vote_average.gte': 6 }, { 'vote_count.gte': 1, 'vote_average.gte': 5 }]) {
       if (f.country || first.data.total_results >= Math.min(count, 5)) break // country: already no floor
-      Object.assign(params, loose)
+      // a chosen ★ minimum never loosens
+      Object.assign(params, loose, min && { 'vote_average.gte': Math.max(min, (loose as Record<string, number>)['vote_average.gte'] ?? 0) })
       first = await get(1)
     }
     // the top pages hold the titles people actually know

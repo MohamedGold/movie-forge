@@ -1,6 +1,7 @@
 import { ANIME, type PickFilters } from '@/api/tmdb-api'
 import { countryName } from '@/countries'
 import { certLabel } from '@/ages'
+import { ratingLabel } from '@/ratings'
 import type { Genre } from '@/interfaces'
 
 // "2015–2020", "from 2015", "until 1999", "2024"
@@ -26,6 +27,7 @@ export const filtersSummary = (f: PickFilters, genres: Genre[]) =>
       : 'any genre',
     f.person ? `with ${f.person.name}` : '',
     f.cert ? `age ${certLabel(f.cert)}` : '',
+    f.minRating ? ratingLabel(f.minRating) : '',
     f.recent ? 'new releases' : yearsLabel(f.yearFrom, f.yearTo),
     f.source === 'lists' ? "from everyone's My List" : '',
   ]
