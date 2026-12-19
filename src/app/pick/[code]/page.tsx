@@ -7,7 +7,7 @@ import Loading from '@/components/Loading'
 import PickResult from '@/components/pick/PickResult'
 import { playerId, savedName, saveName } from '@/components/pick/player'
 import Reel from '@/components/pick/Reel'
-import { filtersSummary } from '@/components/pick/summary'
+import { filtersSummary, sourceLabel } from '@/components/pick/summary'
 import TrailerModal from '@/components/TrailerModal'
 import MyListButton from '@/components/MyListButton'
 import CountryBadge, { useCountries } from '@/components/CountryBadge'
@@ -170,7 +170,8 @@ export default function Room() {
   }
 
   const host = room.players.find((p) => p.isHost)?.name ?? 'Your friend'
-  const summary = filtersSummary(room.filters, genres[room.filters.mediaType])
+  // the source has its own line under the title
+  const summary = filtersSummary({ ...room.filters, source: 'discover' }, genres[room.filters.mediaType])
   const votedCount = room.players.filter((p) => p.voted).length
   const winner = room.candidates.find((c) => c.id === room.winnerId)
   const listsRoom = room.filters.source === 'lists'
@@ -244,6 +245,7 @@ export default function Room() {
       <div className="text-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Room {room.code}</p>
         <h1 className="mt-1 text-2xl font-semibold lg:text-3xl">Pick with friends</h1>
+        <p className="mt-2 font-medium text-indigo-300">{sourceLabel(room.filters, true)}</p>
         <p className="mt-2 text-sm text-white/60">{summary}</p>
         {room.isHost && !draft && (
           <button

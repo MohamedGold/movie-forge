@@ -11,6 +11,7 @@ import { Film } from '@/interfaces'
 import { useMyList } from '@/myList'
 import { signIn, useSession } from 'next-auth/react'
 import { FcGoogle } from 'react-icons/fc'
+import { sourceLabel } from '@/components/pick/summary'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { MdCasino, MdGroups, MdRefresh, MdTune } from 'react-icons/md'
@@ -99,7 +100,11 @@ export default function Pick() {
     <Container className="flex min-h-[calc(100vh_-_200px)] flex-col gap-8 py-10 mobile:py-6">
       <div className="text-center">
         <h1 className="text-2xl font-semibold lg:text-3xl">Pick for Me</h1>
-        <p className="mt-2 text-white/60">Can&apos;t decide? Let the reel pick, alone or with your friends.</p>
+        {step === 'spin' || step === 'result' ? (
+          <p className="mt-2 font-medium text-indigo-300">{sourceLabel(filters)}</p>
+        ) : (
+          <p className="mt-2 text-white/60">Can&apos;t decide? Let the reel pick, alone or with your friends.</p>
+        )}
       </div>
 
       {step === 'setup' && (

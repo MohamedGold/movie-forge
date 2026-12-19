@@ -8,6 +8,14 @@ import type { Genre } from '@/interfaces'
 export const yearsLabel = (from?: number, to?: number) =>
   from && to ? (from === to ? String(from) : `${from}–${to}`) : from ? `from ${from}` : to ? `until ${to}` : ''
 
+// Where the reel's titles come from, under the page title
+export const sourceLabel = (f: PickFilters, room = false) =>
+  f.source === 'lists'
+    ? room
+      ? "From everyone's list"
+      : 'From your list'
+    : `From all ${f.genres.includes(ANIME) ? 'anime' : f.mediaType === 'tv' ? 'TV shows' : 'movies'}`
+
 // "TV shows · Action, Comedy · new releases": what a room is picking from
 export const filtersSummary = (f: PickFilters, genres: Genre[]) =>
   [

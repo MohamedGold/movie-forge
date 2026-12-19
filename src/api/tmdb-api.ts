@@ -736,6 +736,9 @@ export const matchesFilters = (
       : f.genreIds?.includes(f.mediaType === 'tv' ? TV_GENRE[g] ?? g : g)
   ) &&
   inWindow(f.releaseDate, filters) &&
+  // only what is out: a saved title still to come can't be watched tonight
+  !!f.releaseDate &&
+  Date.parse(f.releaseDate) <= Date.now() &&
   (!filters.minRating || (f.rating ?? 0) >= filters.minRating)
 
 // a room's lobby asks every couple of seconds: each series' tags are fetched once

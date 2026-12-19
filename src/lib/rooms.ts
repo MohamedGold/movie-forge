@@ -141,7 +141,7 @@ const shuffle = <T,>(a: T[]) => {
   return a
 }
 
-// Each player's My List titles that fit the room's filters
+// Each player's My List titles that fit the room's filters, and the ones they watched
 const fittingLists = async (room: RoomDoc) => {
   const withAccount = room.players.filter((p) => p.email)
   const docs = await (await getDb())
@@ -157,6 +157,7 @@ const fittingLists = async (room: RoomDoc) => {
           (await withSeriesTags((docs.find((d) => d._id === p.email)?.items ?? []).filter((i) => !i.watched), room.filters)).filter((i) =>
             matchesFilters(i, room.filters)
           ),
+          (docs.find((d) => d._id === p.email)?.items ?? []).filter((i) => i.watched),
         ] as const
     )
   )
@@ -183,7 +184,10 @@ export const chooseCandidates = async (room: RoomDoc): Promise<RoomFilm[]> => {
       .map(toRoomFilm)
   }
   const pool = new Map<string, RoomFilm & { owners: string[] }>()
-  for (const [player, items] of await fittingLists(room)) {
+  const lists = await fittingLists(room)
+  // the top-up from TMDB skips what any of you watched
+  const watched = new Set(lists.flatMap(([, , w]) => w.map((i) => `${i.mediaType}-${i.id}`)))
+  for (const [player, items] of lists) {
     const owner = player.name
     for (const item of items) {
       const key = `${item.mediaType}-${item.id}`
@@ -200,7 +204,7 @@ export const chooseCandidates = async (room: RoomDoc): Promise<RoomFilm[]> => {
     const extra = freshFirst(await pickCandidates(room.filters, CANDIDATES * 3))
     for (const f of extra) {
       if (picked.length >= CANDIDATES) break
-      if (!picked.some((p) => p.id === f.id)) picked.push({ ...toRoomFilm(f), owners: [] })
+      if (!picked.some((p) => p.id === f.id) && !watched.has(`${f.mediaType}-${f.id}`)) picked.push({ ...toRoomFilm(f), owners: [] })
     }
   }
   return picked
