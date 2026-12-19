@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { Cast, Film as FilmInterface, Trailer } from '@/interfaces'
 import Card from './Card'
 import Slider from '../components/slider/slider'
-import { MdCheck, MdPlayArrow, MdSchedule, MdShare, MdStar, MdTrendingUp } from 'react-icons/md'
+import { MdCheck, MdLiveTv, MdPlayArrow, MdSchedule, MdShare, MdStar, MdTrendingUp } from 'react-icons/md'
 import { FaRegCalendarAlt } from 'react-icons/fa'
 import {
   getCasts,
@@ -37,6 +37,15 @@ interface Props {
   id?: string | number
 }
 
+
+// "Today", "Fri 25 Dec", or "Fri 8 Jan 2027" once it's next year; TMDB dates are plain days, read as UTC
+const episodeDay = (date: string) => {
+  const d = new Date(date)
+  const today = new Date()
+  if (date === today.toLocaleDateString('en-CA')) return 'Today'
+  const sameYear = d.getUTCFullYear() === today.getFullYear()
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(!sameYear && { year: 'numeric' }), timeZone: 'UTC' })
+}
 export default function Film(props: Props) {
   const [trailerModelSrc, setTrailerModelSrc] = useState('')
   const playTrailer = async (key: string) => {
@@ -95,7 +104,8 @@ export default function Film(props: Props) {
 
   // movie and tv ids overlap, so the cache key needs the media type
   // v2: the record now carries runtime, age rating and series
-  const cacheKey = `film-data-v4-${props.mediaType}-${id}`
+  // v5: shows carry their next episode and whether they ended
+  const cacheKey = `film-data-v5-${props.mediaType}-${id}`
 
   const fetchFilmDetails = async () => {
     setFilm(undefined)
@@ -256,7 +266,7 @@ export default function Film(props: Props) {
               <MdSchedule />
               <span>
                 {film.mediaType === 'tv'
-                  ? `${film.seasonCount} Season${film.seasonCount === 1 ? '' : 's'}${film.episodeCount ? ` · ${film.episodeCount} Episodes` : ''}`
+                  ? `${film.seasonCount} Season${film.seasonCount === 1 ? '' : 's'}${film.episodeCount ? ` · ${film.episodeCount} Episodes` : ''}${film.showStatus ? ` · ${film.showStatus}` : ''}`
                   : `${Math.floor(film.runtime! / 60) ? `${Math.floor(film.runtime! / 60)}h ` : ''}${film.runtime! % 60}m`}
               </span>
               </>}
@@ -273,6 +283,14 @@ export default function Film(props: Props) {
                   </Link>
                 </span>
               )}
+            </div>
+          )}
+          {film.nextEpisode && (
+            <div className="flex items-center gap-1 mobile:mx-auto">
+              <MdLiveTv />
+              <span>
+                Next episode: S{film.nextEpisode.season} E{film.nextEpisode.episode} · {episodeDay(film.nextEpisode.date)}
+              </span>
             </div>
           )}
           {/* Arabic films already show their Arabic summary; others can switch to it when TMDB has one */}

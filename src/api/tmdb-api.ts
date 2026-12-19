@@ -389,6 +389,9 @@ export const getDetail = async (
     film.runtime = data.runtime || data.episode_run_time?.[0] || undefined
     film.seasonCount = data.number_of_seasons
     film.episodeCount = data.number_of_episodes
+    const next = data.next_episode_to_air
+    if (next?.air_date) film.nextEpisode = { season: next.season_number, episode: next.episode_number, date: next.air_date }
+    if (data.status === 'Ended' || data.status === 'Canceled') film.showStatus = data.status
     const age = ageRating(data, mediaType)
     film.ageRating = age?.label
     film.ageCert = age?.cert

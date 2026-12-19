@@ -36,6 +36,8 @@ export interface Film {
   runtime?: number // minutes
   seasonCount?: number
   episodeCount?: number
+  nextEpisode?: { season: number; episode: number; date: string } // a show still airing
+  showStatus?: 'Ended' | 'Canceled' // a show that won't get new episodes
   votes?: number // how many rated it: a 10 from one vote means little
   ageRating?: string // +13, +18, All ages
   ageCert?: string // the code behind it, "US:PG-13": links to that filter
