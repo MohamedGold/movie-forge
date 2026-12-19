@@ -25,28 +25,47 @@ interface Props {
   children?: ReactNode
 }
 
+// Move a whole row of cards, looping round the ends
+const turnRow = (swiper: SwiperType, dir: 1 | -1) => {
+  if (swiper.animating && swiper.params.loop) return false // as Swiper's own arrows: a click mid-slide would jump
+  const row = Number(swiper.params.slidesPerView)
+  // loop: bring cards round from the far end until the next row is all there, the view staying still
+  // (what slideToLoop does; no-op without loop)
+  swiper.loopFix({
+    direction: dir > 0 ? 'next' : 'prev',
+    activeSlideIndex: swiper.activeIndex + dir * row,
+    slideRealIndex: swiper.realIndex,
+    setTranslate: true,
+  })
+  // let the browser lay out that jump before the slide starts, as Swiper's slideNext does: otherwise the
+  // slide can end where the jump began, no transition runs, and Swiper waits forever ("animating")
+  swiper.wrapperEl.getBoundingClientRect()
+  return swiper.slideTo(swiper.activeIndex + dir * row)
+}
+
 // Swiper listens to pointer events, so dragging works with touch, mouse and device emulators alike
 export default function Slider(props: Props) {
   const slides = Children.toArray(props.children)
   const pressStart = useRef({ x: 0, y: 0 })
   const swiperRef = useRef<SwiperType | null>(null)
   const [atEnd, setAtEnd] = useState(false)
+  // only "Back to first" rows stop at an end: a loop can sit at Swiper's end too, and hiding its next arrow there stranded it
+  const trackEnd = (swiper: SwiperType) => props.backToStart && setAtEnd(swiper.isEnd && !swiper.isBeginning)
 
   let options: SwiperOptions = { slidesPerView: 1, loop: slides.length > 2 }
 
-  if (props.isMoviesCard || props.isSeasonsCard) {
+  const rows = props.isMoviesCard || props.isSeasonsCard
+  if (rows) {
     options = {
+      // drags settle card by card, so any number of titles loops cleanly (19 titles in rows of 6
+      // made Swiper's group loop jump and stop); the arrows still turn a whole row (turnRow)
       slidesPerView: 2,
-      slidesPerGroup: 2,
-      // Swiper needs at least slidesPerView + slidesPerGroup slides to loop
       loop: slides.length >= 10,
-      // no empty slides when the count isn't a multiple of the row (20 titles, 6 a row): the loop just wraps
-      loopAddBlankSlides: false,
       breakpoints: {
-        481: { slidesPerView: 3, slidesPerGroup: 3 },
-        768: { slidesPerView: 4, slidesPerGroup: 4 },
-        1024: { slidesPerView: 5, slidesPerGroup: 5 },
-        1536: { slidesPerView: 6, slidesPerGroup: 6 }, // the most per row: pages stop widening at 1600px
+        481: { slidesPerView: 3 },
+        768: { slidesPerView: 4 },
+        1024: { slidesPerView: 5 },
+        1536: { slidesPerView: 6 }, // the most per row: pages stop widening at 1600px
       },
     }
   }
@@ -105,12 +124,17 @@ export default function Slider(props: Props) {
         initialSlide={savedIndex ? parseInt(savedIndex, 10) : 0}
         onSwiper={(swiper) => {
           swiperRef.current = swiper
-          setAtEnd(swiper.isEnd && !swiper.isBeginning)
+          trackEnd(swiper)
+          // the arrow buttons call these: a whole row per click
+          if (rows) {
+            swiper.slideNext = () => turnRow(swiper, 1)
+            swiper.slidePrev = () => turnRow(swiper, -1)
+          }
         }}
         onSlideChange={(swiper) =>
           sessionStorage.setItem(props.sliderKey, `${swiper.realIndex}`)
         }
-        onProgress={(swiper) => setAtEnd(swiper.isEnd && !swiper.isBeginning)}
+        onProgress={trackEnd}
       >
         {slides.map((slide, i) => (
           <SwiperSlide key={i}>{slide}</SwiperSlide>
