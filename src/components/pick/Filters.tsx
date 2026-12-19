@@ -5,7 +5,7 @@ import ReleaseYears from '@/components/ReleaseYears'
 import { ANIME, PersonHit, PickFilters, searchPeople } from '@/api/tmdb-api'
 import { useGlobalContext } from '@/app/RootLayout'
 import { tmdbImageSrc } from '@/utilts'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { MdClose, MdPerson, MdSearch } from 'react-icons/md'
 
 // talk, news and reality shows aren't something you pick for a movie night
@@ -177,6 +177,15 @@ function ActorPicker({ value, onChange }: { value?: PickFilters['person']; onCha
     }
   }, [query])
 
+  // a tap anywhere else cancels the search
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!query) return
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setQuery('')
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [query])
+
   if (value)
     return (
       <div className="flex justify-center">
@@ -192,7 +201,7 @@ function ActorPicker({ value, onChange }: { value?: PickFilters['person']; onCha
     )
 
   return (
-    <div className="relative mx-auto w-full max-w-sm">
+    <div ref={box} className="relative mx-auto w-full max-w-sm">
       <div className="flex items-center gap-2 rounded-full bg-white/[0.05] px-4 py-2 ring-1 ring-white/10 focus-within:ring-indigo-400">
         <MdSearch size={18} className="shrink-0 text-white/45" />
         <input
@@ -200,8 +209,14 @@ function ActorPicker({ value, onChange }: { value?: PickFilters['person']; onCha
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search an actor, e.g. Ahmed Ezz"
           aria-label="Search an actor"
+          onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/40"
         />
+        {query && (
+          <button onClick={() => setQuery('')} aria-label="Clear search" className="-mr-1.5 shrink-0 rounded-full p-0.5 text-white/50 transition hover:bg-white/10 hover:text-white">
+            <MdClose size={18} />
+          </button>
+        )}
       </div>
       {hits.length > 0 && (
         <ul className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl bg-header p-1.5 shadow-2xl shadow-black/60 ring-1 ring-white/10">
