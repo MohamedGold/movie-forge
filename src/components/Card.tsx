@@ -44,7 +44,7 @@ export default function Card(props: Props) {
 
   // phones have no hover: a long press shows what hover shows, a tap still opens
   const [peek, setPeek] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>()
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const start = useRef({ x: 0, y: 0 })
   const swallowClick = useRef(false)
 

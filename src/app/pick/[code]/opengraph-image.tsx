@@ -10,8 +10,8 @@ export const contentType = 'image/png'
 
 // The picture in the link card. Names stay in the card's text (it can show any language);
 // the image keeps to English so the built-in font can draw it.
-export default async function Image({ params }: { params: { code: string } }) {
-  const s = await roomSummary(params.code)
+export default async function Image({ params }: { params: Promise<{ code: string }> }) {
+  const s = await roomSummary((await params).code)
   const posters = s ? await pickCandidates(s.room.filters, 4) : []
 
   return new ImageResponse(

@@ -17,7 +17,7 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-type Ctx = { params: { code: string } }
+type Ctx = { params: Promise<{ code: string }> }
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status })
 
@@ -33,7 +33,7 @@ const removePlayer = async (code: string, id: string) => {
 
 // The host deletes the room for everyone
 export async function DELETE(req: NextRequest, { params }: Ctx) {
-  const code = cleanCode(params.code)
+  const code = cleanCode((await params).code)
   const me = cleanId(req.nextUrl.searchParams.get('me'))
   if (!code || !me) return fail('Room not found', 404)
   try {
@@ -47,7 +47,7 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
 
 // Every phone in the room polls this every couple of seconds
 export async function GET(req: NextRequest, { params }: Ctx) {
-  const code = cleanCode(params.code)
+  const code = cleanCode((await params).code)
   if (!code) return fail('Room not found', 404)
   try {
     const col = await rooms()
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
 // join | start | vote | react | reveal | again | filters | kick | leave
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const code = cleanCode(params.code)
+  const code = cleanCode((await params).code)
   const body = await req.json().catch(() => null)
   const me = cleanId(body?.playerId)
   if (!code) return fail('Room not found', 404)
