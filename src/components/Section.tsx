@@ -16,7 +16,7 @@ export default function Section(props: Props) {
   return (
     <Container className={props.className}>
       {(props.title || props.viewMoreButton) && (
-      <div className="flex justify-start mb-2 lg:mb-2  items-center">
+      <div className="flex flex-wrap justify-start gap-y-1 mb-2 lg:mb-2  items-center">
         {props.title ? (
           <h1
             onClick={props.onTitleClick}

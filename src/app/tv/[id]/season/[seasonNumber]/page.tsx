@@ -67,11 +67,10 @@ export default function Season() {
               key={i}
               className="flex gap-5 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06] transition hover:bg-white/[0.06] hover:ring-white/10 mobile:flex-col vs:flex-col"
             >
-              <Image
-                alt=""
-                src={tmdbImageSrc(episode.stillPath, 'w780')}
-                className="aspect-video h-auto self-start w-[320px] shrink-0 rounded-xl lg:w-[360px] mobile:w-full vs:w-full"
-              ></Image>
+              {/* width on a wrapper: Image's own w-full beats w-[320px] below lg, which squeezed the text off screen on tablets */}
+              <div className="w-[320px] shrink-0 self-start lg:w-[360px] mobile:w-full vs:w-full">
+                <Image alt="" src={tmdbImageSrc(episode.stillPath, 'w780')} className="aspect-video h-auto rounded-xl"></Image>
+              </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2 py-1">
                 <div className="flex items-start gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-600/20 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30">

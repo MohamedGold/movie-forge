@@ -50,8 +50,7 @@ export default function Image(props: Props) {
           alt={props.alt || ''}
           className={`relative w-full h-full object-cover transition-opacity duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           loading={props.priority ? 'eager' : 'lazy'}
-          // lowercase: React 18 passes it through to the tag as is
-          {...(props.priority && { fetchpriority: 'high' })}
+          fetchPriority={props.priority ? 'high' : undefined}
           draggable={false}
           onError={onFail}
           // YouTube answers a missing maxresdefault with a 120x90 placeholder instead of an error
