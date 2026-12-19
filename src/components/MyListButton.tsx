@@ -63,7 +63,8 @@ export default function MyListButton({ film, variant = 'icon', corner }: Props) 
 export const isUpcoming = (film: Pick<Film, 'releaseDate'>) => !!film.releaseDate && Date.parse(film.releaseDate) > Date.now()
 
 // withDate: the title page has no date of its own next to the button (Coming Soon does)
-export function RemindButton({ film, withDate = false }: { film: Film; withDate?: boolean }) {
+// small: the same button sized for a card (My List)
+export function RemindButton({ film, withDate = false, small = false }: { film: Film; withDate?: boolean; small?: boolean }) {
   const { get, toggle, mark } = useMyList()
   const saved = get(film)
   const on = !!saved?.remind
@@ -79,16 +80,16 @@ export function RemindButton({ film, withDate = false }: { film: Film; withDate?
       aria-pressed={on}
       title={on ? 'Reminder on: tap to turn it off' : `Comes out ${date}`}
       // the bell is amber: the one warm accent on the site, for "comes out soon"; hover warms the whole button
-      className={`group/remind flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 backdrop-blur-sm transition ${
+      className={`group/remind flex items-center rounded-full font-semibold ring-1 ${small ? 'gap-1.5 px-2.5 py-1 text-xs' : 'gap-2 px-4 py-2 text-sm'} backdrop-blur-sm transition ${
         on
           ? 'bg-indigo-600/30 text-indigo-100 ring-indigo-400/60 hover:bg-indigo-600/40'
           : 'bg-white/10 text-white ring-white/25 hover:bg-amber-500/15 hover:text-amber-100 hover:ring-amber-400/45'
       }`}
     >
       {on ? (
-        <MdNotificationsActive size={18} className="text-amber-400" />
+        <MdNotificationsActive size={small ? 14 : 18} className="text-amber-400" />
       ) : (
-        <MdNotificationsNone size={18} className="text-amber-400/90 transition group-hover/remind:-rotate-12 group-hover/remind:text-amber-400" />
+        <MdNotificationsNone size={small ? 14 : 18} className="text-amber-400/90 transition group-hover/remind:-rotate-12 group-hover/remind:text-amber-400" />
       )}
       {withDate ? (
         on ? (
@@ -96,7 +97,7 @@ export function RemindButton({ film, withDate = false }: { film: Film; withDate?
         ) : (
           <>
             Remind me
-            <span className="whitespace-nowrap border-l border-white/20 pl-2 text-xs font-medium text-white/55 transition group-hover/remind:text-amber-100/75">
+            <span className={`whitespace-nowrap border-l border-white/20 ${small ? 'pl-1.5 text-[11px]' : 'pl-2 text-xs'} font-medium text-white/55 transition group-hover/remind:text-amber-100/75`}>
               {date}
             </span>
           </>

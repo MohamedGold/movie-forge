@@ -9,9 +9,9 @@ import { signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { FcGoogle } from 'react-icons/fc'
-import { MdCheckCircle, MdDeleteSweep, MdFavoriteBorder, MdNotificationsActive, MdNotificationsNone, MdRadioButtonUnchecked } from 'react-icons/md'
+import { MdCheckCircle, MdDeleteSweep, MdFavoriteBorder, MdRadioButtonUnchecked } from 'react-icons/md'
 import { useState } from 'react'
-import { isUpcoming } from '@/components/MyListButton'
+import { isUpcoming, RemindButton } from '@/components/MyListButton'
 import { useGlobalContext } from '@/app/RootLayout'
 import { placeName } from '@/countries'
 import { Film } from '@/interfaces'
@@ -29,7 +29,7 @@ const chip = (on: boolean) =>
   `${CHIP} ${on ? 'bg-indigo-700 text-white ring-indigo-400/40' : 'bg-white/[0.06] text-white/75 ring-white/10 hover:bg-white/[0.12]'}`
 
 export default function MyList() {
-  const { status, list, clearAll, setWatched, mark } = useMyList()
+  const { status, list, clearAll, setWatched } = useMyList()
   const router = useRouter()
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>('all')
   const [show, setShow] = useState<(typeof SHOWS)[number][0]>('all')
@@ -142,18 +142,8 @@ export default function MyList() {
                 releaseDate={film.releaseDate}
               />
               {isUpcoming(film) ? (
-                // the bell turns the reminder on and off; the title stays in My List either way
-                <button
-                  onClick={() => mark(film, { remind: !film.remind })}
-                  aria-pressed={!!film.remind}
-                  title={film.remind ? 'Reminder on: tap to turn it off' : 'Remind me when it comes out'}
-                  className={`-mt-1 mb-3 flex items-center gap-1 self-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 transition ${
-                    film.remind ? 'text-indigo-300 ring-indigo-400/40 hover:bg-indigo-500/10' : 'text-white/60 ring-white/15 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {film.remind ? <MdNotificationsActive size={14} className="text-amber-400" /> : <MdNotificationsNone size={14} className="text-amber-400/80" />}
-                  Comes out {new Date(film.releaseDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </button>
+                // same Remind button as the title page, card-sized; the title stays in My List either way
+                <div className="-mt-1 mb-3 self-center"><RemindButton film={film} withDate small /></div>
               ) : (
               <button
                 onClick={() => setWatched(film, !film.watched)}
