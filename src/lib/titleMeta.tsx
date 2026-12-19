@@ -8,7 +8,7 @@ type Kind = 'movie' | 'tv'
 // one fetch per title a day: link previews and the page head share it
 const getTitle = async (kind: Kind, id: string) => {
   if (!/^\d{1,9}$/.test(id)) return null
-  const url = `${process.env.NEXT_PUBLIC_TMDB_API_URL}/${kind}/${id}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`
+  const url = `${process.env.NEXT_PUBLIC_TMDB_API_URL}/${kind}/${id}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}&append_to_response=translations`
   const res = await fetch(url, { next: { revalidate: 86400 } }).catch(() => null)
   if (res?.status === 404) return 'missing' as const
   if (!res?.ok) return null // TMDB down: the page itself still loads and retries
@@ -22,9 +22,14 @@ export const titleMetadata = async (kind: Kind, id: string): Promise<Metadata> =
   const d = await getTitle(kind, id)
   if (d === 'missing') notFound()
   if (!d) return {}
-  const name = d.title || d.name
+  // Arabic titles by their own name and overview, as the page shows them (the picture keeps English: its font has no Arabic)
+  const arabic = d.original_language === 'ar'
+  const name = (arabic && (d.original_title || d.original_name)) || d.title || d.name
+  const overviewAr: string | undefined = arabic
+    ? d.translations?.translations?.find((t: any) => t.iso_639_1 === 'ar' && t.data?.overview?.trim())?.data.overview.trim()
+    : undefined
   const title = `${name}${year(d) ? ` (${year(d)})` : ''} · MovieForge`
-  const description = (d.overview || 'Trailers, cast and where it fits in your list.').slice(0, 200)
+  const description = (overviewAr || d.overview || 'Trailers, cast and where it fits in your list.').slice(0, 200)
   return {
     title,
     description,
