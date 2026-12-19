@@ -8,11 +8,36 @@ import { signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { FcGoogle } from 'react-icons/fc'
-import { MdDeleteSweep, MdFavoriteBorder } from 'react-icons/md'
+import { MdCheckCircle, MdDeleteSweep, MdFavoriteBorder, MdRadioButtonUnchecked } from 'react-icons/md'
+import { useState } from 'react'
+import { Film } from '@/interfaces'
+
+const KINDS = [['all', 'All'], ['movie', 'Movies'], ['tv', 'TV'], ['anime', 'Anime']] as const
+const SHOWS = [['all', 'All'], ['towatch', 'To watch'], ['watched', 'Watched']] as const
+const SORTS = [['added', 'Recently added'], ['rating', 'Top rated'], ['newest', 'Newest'], ['oldest', 'Oldest']] as const
+
+// Animation from Japan; older saves have no language, so for those Animation is all there is to go on
+const isAnime = (f: Film) => f.genreIds?.includes(16) && (!f.originalLanguage || f.originalLanguage === 'ja')
+const year = (f: Film) => f.releaseDate || ''
+
+const CHIP = 'rounded-full px-3 py-1 text-sm font-medium ring-1 transition'
+const chip = (on: boolean) =>
+  `${CHIP} ${on ? 'bg-indigo-700 text-white ring-indigo-400/40' : 'bg-white/[0.06] text-white/75 ring-white/10 hover:bg-white/[0.12]'}`
 
 export default function MyList() {
-  const { status, list, clearAll } = useMyList()
+  const { status, list, clearAll, setWatched } = useMyList()
   const router = useRouter()
+  const [kind, setKind] = useState<(typeof KINDS)[number][0]>('all')
+  const [show, setShow] = useState<(typeof SHOWS)[number][0]>('all')
+  const [sort, setSort] = useState<(typeof SORTS)[number][0]>('added')
+
+  const shown = list
+    .filter((f) => (kind === 'all' ? true : kind === 'anime' ? isAnime(f) : f.mediaType === kind && !isAnime(f)))
+    .filter((f) => (show === 'all' ? true : show === 'watched' ? f.watched : !f.watched))
+  // the list itself is newest-added first
+  if (sort === 'rating') shown.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+  if (sort === 'newest') shown.sort((a, b) => year(b).localeCompare(year(a)))
+  if (sort === 'oldest') shown.sort((a, b) => (year(a) || '9999').localeCompare(year(b) || '9999'))
 
   if (status === 'loading') {
     return (
@@ -75,10 +100,42 @@ export default function MyList() {
             </Link>
           </div>
         ) : (
+          <>
+          <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 px-3 mobile:justify-center">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type">
+              {KINDS.map(([k, label]) => (
+                <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className={chip(kind === k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Watched">
+              {SHOWS.map(([k, label]) => (
+                <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className={chip(show === k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-sm text-white/60">
+              Sort
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as typeof sort)}
+                className="rounded-full bg-header px-3 py-1 text-sm font-medium text-white ring-1 ring-white/15 focus:outline-none focus:ring-indigo-400"
+              >
+                {SORTS.map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {shown.length === 0 && <p className="py-16 text-center text-white/60">Nothing here with these filters.</p>}
           <div className="grid mobile:grid-cols-2 vs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
-            {list.map((film) => (
+            {shown.map((film) => (
+              <div key={`${film.mediaType}-${film.id}`} className={`flex flex-col transition-opacity ${film.watched ? 'opacity-60 hover:opacity-100' : ''}`}>
               <Card
-                key={`${film.mediaType}-${film.id}`}
                 film={film}
                 onClick={() => router.push(`/${film.mediaType}/${film.id}`)}
                 imageSrc={tmdbImageSrc(film.posterPath)}
@@ -89,8 +146,20 @@ export default function MyList() {
                 mediaType={film.mediaType}
                 releaseDate={film.releaseDate}
               />
+              <button
+                onClick={() => setWatched(film, !film.watched)}
+                aria-pressed={!!film.watched}
+                className={`-mt-1 mb-3 flex items-center gap-1 self-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 transition ${
+                  film.watched ? 'text-emerald-300 ring-emerald-400/40 hover:bg-emerald-500/10' : 'text-white/60 ring-white/15 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {film.watched ? <MdCheckCircle size={14} /> : <MdRadioButtonUnchecked size={14} />}
+                {film.watched ? 'Watched' : 'Mark watched'}
+              </button>
+              </div>
             ))}
           </div>
+          </>
         )}
       </Section>
     </div>

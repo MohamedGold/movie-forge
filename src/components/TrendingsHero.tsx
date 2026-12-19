@@ -3,6 +3,8 @@
 import { Film } from '@/interfaces'
 import Image from './Image'
 import MyListButton from './MyListButton'
+import CountryBadge, { useCountries } from './CountryBadge'
+import { useEffect, useRef, useState } from 'react'
 import { genreChipClass, tmdbImageSrc } from '@/utilts'
 import { useGlobalContext } from '@/app/RootLayout';
 import { MdPlayArrow, MdStar } from 'react-icons/md'
@@ -23,8 +25,20 @@ export default function TrendingsHero(props: Props) {
     .filter((g) => g.name)
     .slice(0, 2)
 
+  // a movie's country costs a request: only once its slide is on screen (the slider keeps every slide mounted)
+  const ref = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    if (seen || !ref.current) return
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.6 })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [seen])
+  const countries = useCountries(props.film, seen)
+
   return (
     <div
+      ref={ref}
       className="h-[280px] min-h-[280px] lg:h-[330px] 2xl:h-[390px] rounded-2xl mobile:rounded-xl overflow-hidden relative flex items-end pb-7 lg:pb-10 cursor-pointer"
       // Slider blocks this click when it ends a swipe
       onClick={props.onClick}
@@ -52,6 +66,8 @@ export default function TrendingsHero(props: Props) {
               {props.film.releaseDate ? new Date(props.film.releaseDate).getFullYear() : 'N/A'}
             </span>
           </span>
+          {/* what the title is first (type, year, country), the rating last */}
+          <CountryBadge codes={countries} linkTo={props.film.mediaType} className="text-xs [text-shadow:none]" />
           {!!props.film.rating && (
             <span className="flex items-center gap-1 text-base font-semibold text-white">
               <MdStar size={18} className="text-amber-400" />

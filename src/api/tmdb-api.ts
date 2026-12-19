@@ -341,14 +341,67 @@ export const getGenres = async (mediaType: MediaType): Promise<Genre[]> => {
     throw error // Re-throw the error after logging it
   }
 }
+// Ratings as the youngest age they allow: +13, +18, All ages. NR (not rated) and unknown ones give nothing
+const AGES: Record<string, string> = {
+  G: 'All ages', 'TV-G': 'All ages', 'TV-Y': 'All ages', U: 'All ages', ALL: 'All ages', AL: 'All ages', TP: 'All ages',
+  PG: 'Parental guidance', 'TV-PG': 'Parental guidance', 'TV-Y7': '+7', 'PG-13': '+13', 'TV-14': '+14',
+  R: '+17', 'TV-MA': '+17', 'NC-17': '+18', '12A': '+12', R18: '+18',
+}
+const toAge = (rating?: string) => {
+  const r = rating?.trim().toUpperCase()
+  if (!r) return undefined
+  if (AGES[r]) return AGES[r]
+  const n = r.match(/^(\d{1,2})\+?$/)?.[1] // most countries rate by age already: 12, 15, 18
+  return n ? (+n === 0 ? 'All ages' : `+${+n}`) : undefined
+}
+
+// The US rating when there is one, else the title's own country's
+const ageRating = (data: any, mediaType: MediaType): string | undefined => {
+  const order = ['US', ...(data.origin_country ?? []), 'GB']
+  if (mediaType === 'tv') {
+    const list: { iso_3166_1: string; rating: string }[] = data.content_ratings?.results ?? []
+    for (const c of order) {
+      const r = toAge(list.find((x) => x.iso_3166_1 === c)?.rating)
+      if (r) return r
+    }
+    return undefined
+  }
+  const list: { iso_3166_1: string; release_dates: { certification: string }[] }[] = data.release_dates?.results ?? []
+  for (const c of order) {
+    const r = list.find((x) => x.iso_3166_1 === c)?.release_dates.map((d) => toAge(d.certification)).find(Boolean)
+    if (r) return r
+  }
+  return undefined
+}
+
+// The films of a series (Dune 1, 2, 3), oldest first
+export const getCollection = async (id: number): Promise<Film[]> => {
+  try {
+    const { data } = await axiosClient.get<any>(`/collection/${id}`)
+    return (data.parts ?? [])
+      .map((p: any) => formatResult(p, 'movie'))
+      .sort((a: Film, b: Film) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'))
+  } catch (error) {
+    console.error(error)
+    return []
+  }
+}
+
 export const getDetail = async (
   mediaType: MediaType,
   id: number
 ): Promise<null | Film> => {
   try {
     // translations: TMDB's Arabic summary rides along, no second request
-    const { data } = await axiosClient.get(`/${mediaType}/${id}`, { params: { append_to_response: 'translations' } })
+    // ratings ride along too: release_dates for movies, content_ratings for TV
+    const ratings = mediaType === 'tv' ? 'content_ratings' : 'release_dates'
+    const { data } = await axiosClient.get(`/${mediaType}/${id}`, { params: { append_to_response: `translations,${ratings}` } })
     const film = formatResult(data, mediaType)
+    film.runtime = data.runtime || data.episode_run_time?.[0] || undefined
+    film.seasonCount = data.number_of_seasons
+    film.episodeCount = data.number_of_episodes
+    film.ageRating = ageRating(data, mediaType)
+    if (data.belongs_to_collection) film.collection = { id: data.belongs_to_collection.id, name: data.belongs_to_collection.name }
     const arabic: string | undefined = data.translations?.translations
       ?.filter((t: any) => t.iso_639_1 === 'ar')
       .map((t: any) => String(t.data?.overview ?? '').trim())

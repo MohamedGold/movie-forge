@@ -9,10 +9,11 @@ import { useEffect, useState } from 'react'
 import { Cast, Film as FilmInterface, Trailer } from '@/interfaces'
 import Card from './Card'
 import Slider from '../components/slider/slider'
-import { MdPlayArrow, MdStar, MdTrendingUp } from 'react-icons/md'
+import { MdCheck, MdPlayArrow, MdSchedule, MdShare, MdStar, MdTrendingUp } from 'react-icons/md'
 import { FaRegCalendarAlt } from 'react-icons/fa'
 import {
   getCasts,
+  getCollection,
   getDetail,
   getRecommendations,
   getTrailers,
@@ -27,6 +28,8 @@ import { useGlobalContext } from '@/app/RootLayout'
 import Loading from './Loading'
 import TrailerModal from './TrailerModal'
 import MyListButton from './MyListButton'
+import CountryBadge from './CountryBadge'
+import { addRecent } from '@/recent'
 
 interface Props {
   mediaType: MediaType
@@ -46,7 +49,39 @@ export default function Film(props: Props) {
   const [trailers, setTrailers] = useState<Trailer[]>([])
   const [recommendations, setRecommendations] = useState<FilmInterface[]>([])
   const [arabicSummary, setArabicSummary] = useState(false)
+  const [collection, setCollection] = useState<FilmInterface[]>([])
+  const [shared, setShared] = useState(false)
   const globalContext = useGlobalContext()
+
+  // opened here: it goes to the top of Recently Viewed on the home page
+  useEffect(() => {
+    if (film) addRecent(film)
+  }, [film])
+
+  // a movie in a series (Dune 1, 2, 3): the whole series, oldest first
+  const collectionId = film?.collection?.id
+  useEffect(() => {
+    setCollection([])
+    if (collectionId) getCollection(collectionId).then(setCollection)
+  }, [collectionId])
+
+  const share = async () => {
+    const url = window.location.href
+    // phones get their own share sheet (WhatsApp and the rest); computers copy the link
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: film?.title, url })
+      } catch {} // closed the sheet
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setShared(true)
+      setTimeout(() => setShared(false), 2000)
+    } catch {
+      prompt('Copy this link:', url)
+    }
+  }
 
   const saveDataToSession = (key: string, data: any) => {
     sessionStorage.setItem(key, JSON.stringify(data))
@@ -58,7 +93,8 @@ export default function Film(props: Props) {
   }
 
   // movie and tv ids overlap, so the cache key needs the media type
-  const cacheKey = `film-data-${props.mediaType}-${id}`
+  // v2: the record now carries runtime, age rating and series
+  const cacheKey = `film-data-v3-${props.mediaType}-${id}`
 
   const fetchFilmDetails = async () => {
     setFilm(undefined)
@@ -184,8 +220,10 @@ export default function Film(props: Props) {
           </ul>
           <div className="flex items-center gap-1 mobile:mx-auto">
             <span className="capitalize mr-2">{film.mediaType}</span>
+            <CountryBadge codes={film.originCountry} linkTo={film.mediaType} className="mr-2 text-xs" />
             <MdStar className="text-yellow-300" />
             <span>{film.rating?.toFixed(1)}</span>
+
           </div>
           <div className="flex items-center gap-1 mobile:mx-auto">
             <FaRegCalendarAlt />
@@ -195,6 +233,27 @@ export default function Film(props: Props) {
               <span>{Math.round(film.views).toLocaleString('en-US')}</span>
             </div>
           </div>
+          {/* how long: 2h 10m for a movie, seasons and episodes for a show */}
+          {((film.mediaType === 'tv' ? !!film.seasonCount : !!film.runtime) || film.ageRating) && (
+            <div className="flex flex-wrap items-center gap-1 mobile:mx-auto mobile:justify-center">
+              {(film.mediaType === 'tv' ? !!film.seasonCount : !!film.runtime) && <>
+              <MdSchedule />
+              <span>
+                {film.mediaType === 'tv'
+                  ? `${film.seasonCount} Season${film.seasonCount === 1 ? '' : 's'}${film.episodeCount ? ` · ${film.episodeCount} Episodes` : ''}`
+                  : `${Math.floor(film.runtime! / 60) ? `${Math.floor(film.runtime! / 60)}h ` : ''}${film.runtime! % 60}m`}
+              </span>
+              </>}
+              {film.ageRating && (
+                <span className="ml-3 flex items-center gap-1.5">
+                  Age rating:
+                  <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-sm font-semibold text-indigo-200 ring-1 ring-indigo-400/30">
+                    {film.ageRating}
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
           {/* Arabic films already show their Arabic summary; others can switch to it when TMDB has one */}
           {/* the site's own background color, so the box reads as part of the page */}
           {(film.description || film.descriptionAr) && (
@@ -225,6 +284,14 @@ export default function Film(props: Props) {
               </button>
             )}
             <MyListButton film={film} variant="full" />
+            <button
+              type="button"
+              onClick={share}
+              className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/30 backdrop-blur-sm transition hover:bg-white/20"
+            >
+              {shared ? <MdCheck size={18} className="text-emerald-400" /> : <MdShare size={18} />}
+              {shared ? 'Link copied' : 'Share'}
+            </button>
           </div>
         </div>
       </Section>
@@ -319,6 +386,26 @@ export default function Film(props: Props) {
           }
         </Slider>
       </Section>
+      {/* the series this movie belongs to */}
+      <Section className="mobile:text-center" title={film.collection?.name} hidden={collection.length < 2}>
+        <Slider sliderKey={`collection-slider-${id}`} isMoviesCard={true}>
+          {collection.map((part) => (
+            <Card
+              key={part.id}
+              onClick={() => router.push(`/movie/${part.id}`)}
+              film={part}
+              title={part.id === film.id ? `${part.title} (this one)` : part.title}
+              imageSrc={tmdbImageSrc(part.posterPath)}
+              rating={part.rating}
+              genreIds={part.genreIds}
+              views={part.views}
+              mediaType="movie"
+              releaseDate={part.releaseDate}
+            ></Card>
+          ))}
+        </Slider>
+      </Section>
+
       {/* Related titles */}
       <Section
         className="mobile:text-center  "

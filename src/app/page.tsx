@@ -6,6 +6,7 @@ import { Film } from '@/interfaces'
 import { useEffect, useState } from 'react'
 import Slider from '../components/slider/slider'
 import Card from '@/components/Card'
+import { clearRecent, readRecent } from '@/recent'
 import { useRouter } from 'next/navigation'
 import {
   getInTheaters,
@@ -25,6 +26,8 @@ export default function Home() {
   const [inTheaters, setInTheaters] = useState<Film[]>([])
   const [popular, setPopular] = useState<Film[]>([])
   const [topRatedTv, setTopRatedTv] = useState<Film[]>([])
+  const [recent, setRecent] = useState<Film[]>([])
+  useEffect(() => setRecent(readRecent()), []) // localStorage: only after the page is in the browser
   const [topRatedMovie, setTopRatedMovie] = useState<Film[]>([])
 
   const [trailerModelSrc, setTrailerModelSrc] = useState('')
@@ -196,6 +199,40 @@ export default function Home() {
               </div>
             ))
           }
+        </Slider>
+      </Section>
+
+      {/* titles opened on this device, newest first */}
+      <Section
+        title="Recently Viewed"
+        hidden={recent.length === 0}
+        titleExtra={
+          <button
+            onClick={() => {
+              clearRecent()
+              setRecent([])
+            }}
+            className="rounded-full px-3 py-1 text-sm font-medium text-white/60 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
+          >
+            Clear
+          </button>
+        }
+      >
+        <Slider sliderKey="recent-slider" isMoviesCard={true}>
+          {recent.map((film) => (
+            <Card
+              key={`${film.mediaType}-${film.id}`}
+              onClick={() => goToDetailPage(film)}
+              title={film.title}
+              film={film}
+              imageSrc={tmdbImageSrc(film.posterPath)}
+              rating={film.rating}
+              genreIds={film.genreIds}
+              views={film.views}
+              mediaType={film.mediaType}
+              releaseDate={film.releaseDate}
+            ></Card>
+          ))}
         </Slider>
       </Section>
 

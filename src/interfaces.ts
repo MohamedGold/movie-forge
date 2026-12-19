@@ -31,6 +31,14 @@ export interface Film {
   description: string
   descriptionAr?: string // TMDB's Arabic summary, when someone wrote one (detail page only)
   originalLanguage?: string
+  originCountry?: string[] // TMDB codes (EG, KR); lists carry it for TV only, movies only in their own record
+  // detail page only
+  runtime?: number // minutes
+  seasonCount?: number
+  episodeCount?: number
+  ageRating?: string // PG-13, TV-MA, 18...
+  collection?: { id: number; name: string }
+  watched?: boolean // My List only
   posterPath: string
   coverPath: string
   genreIds: number[]

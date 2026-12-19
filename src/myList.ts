@@ -105,6 +105,17 @@ export const useMyList = () => {
     }
   }
 
+  const setWatched = async (film: Film, watched: boolean) => {
+    const before = list
+    set({ list: list.map((f) => (same(f, film) ? { ...f, watched } : f)) })
+    try {
+      await api({ method: 'PATCH', body: JSON.stringify({ id: film.id, mediaType: film.mediaType, watched }) })
+    } catch {
+      set({ list: before })
+      alert('Could not update My List. Please try again.')
+    }
+  }
+
   const clearAll = async () => {
     const before = list
     set({ list: [] })
@@ -116,5 +127,5 @@ export const useMyList = () => {
     }
   }
 
-  return { status, list, has, toggle, clearAll }
+  return { status, list, has, toggle, setWatched, clearAll }
 }

@@ -16,6 +16,7 @@ export type RoomDoc = {
   round: number
   candidates: RoomFilm[]
   votes: Record<string, number> // player id -> film id
+  reactions?: Record<string, Record<string, string>> // player id -> film id -> emoji, this round
   winnerId: number | null
   tiedIds: number[]
   expiresAt: Date
@@ -35,6 +36,8 @@ export type RoomView = {
   round: number
   candidates: RoomFilm[]
   votersByFilm: Record<number, string[]> | null // who picked what, only once the result is in
+  reactions: Record<number, Record<string, number>> // film id -> emoji -> how many
+  myReactions: Record<number, string>
   winnerId: number | null
   tiedIds: number[]
 }
@@ -43,6 +46,7 @@ export const MAX_PLAYERS = 12
 export const SEEN_EVERY_MS = 10_000 // how often a poll stamps the player as here
 const AWAY_AFTER_MS = 25_000
 export const CANDIDATES = 5
+export const REACTIONS = ['😍', '🔥', '😴'] as const
 
 export const rooms = async () => {
   const col = (await getDb()).collection<RoomDoc>('rooms')
@@ -113,6 +117,11 @@ export const view = (room: RoomDoc, me: string | null, titles?: Record<string, n
           return acc
         }, {})
       : null,
+  reactions: Object.values(room.reactions ?? {}).reduce<Record<number, Record<string, number>>>((acc, mine) => {
+    for (const [film, emoji] of Object.entries(mine)) (acc[+film] ??= {})[emoji] = (acc[+film][emoji] ?? 0) + 1
+    return acc
+  }, {}),
+  myReactions: (me && room.reactions?.[me]) || {},
   winnerId: room.status === 'done' ? room.winnerId : null,
   tiedIds: room.status === 'done' ? room.tiedIds : [],
 })
@@ -137,7 +146,8 @@ const fittingLists = async (room: RoomDoc) => {
       async (p) =>
         [
           p,
-          (await withSeriesTags(docs.find((d) => d._id === p.email)?.items ?? [], room.filters)).filter((i) =>
+          // titles a player marked watched stay out
+          (await withSeriesTags((docs.find((d) => d._id === p.email)?.items ?? []).filter((i) => !i.watched), room.filters)).filter((i) =>
             matchesFilters(i, room.filters)
           ),
         ] as const

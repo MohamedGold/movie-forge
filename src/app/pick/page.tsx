@@ -46,7 +46,8 @@ export default function Pick() {
     if (needsSignIn) return setStep('signin')
     if (fromLists && listStatus === 'loading') return setError('Still loading your list. Try again in a second.')
     if (fromLists) {
-      const mine = (await withSeriesTags(list, filters)).filter((f) => matchesFilters(f, filters))
+      // what I've already watched stays out of the reel
+      const mine = (await withSeriesTags(list.filter((f) => !f.watched), filters)).filter((f) => matchesFilters(f, filters))
       if (!mine.length) {
         setError(
           list.length

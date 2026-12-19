@@ -2,6 +2,7 @@
 'use client'
 import { CustomComponentProps, Film } from '@/interfaces'
 import MyListButton from './MyListButton'
+import CountryBadge, { useCountries } from './CountryBadge'
 import Image from './Image'
 import { MdPlayArrow, MdStar, MdTrendingUp } from 'react-icons/md' // أيقونة النجمة
 import { useGlobalContext } from '@/app/RootLayout'
@@ -62,8 +63,13 @@ export default function Card(props: Props) {
 
   const cancelPress = () => clearTimeout(timer.current)
 
+  // a movie's country costs a request: only once the card is hovered or long-pressed
+  const [seen, setSeen] = useState(false)
+  const countries = useCountries(props.film ?? { id: 0, mediaType: 'movie', originCountry: [] }, seen || peek)
+
   return (
     <div
+      onMouseEnter={() => setSeen(true)}
       onTouchStart={(e) => {
         start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
         timer.current = setTimeout(() => {
@@ -99,6 +105,12 @@ export default function Card(props: Props) {
         </div>
 
         {props.film && <MyListButton film={props.film} />}
+        {hasInfo && (
+          <CountryBadge
+            codes={countries}
+            className="pointer-events-none absolute left-2 top-2 z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-[.peek]:opacity-100"
+          />
+        )}
 
         {withPlay && (
           // bottom-up gradient keeps the poster visible instead of blacking it out

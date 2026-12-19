@@ -6,11 +6,11 @@ import { Film, Genre } from '@/interfaces'
 import { MediaType } from '@/types'
 import { useEffect, useState, useRef } from 'react'
 import Section from './Section'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Card from './Card'
 import { discover, getTopRated, search, getGenres } from '@/api/tmdb-api'
 import { genreChipClass, tmdbImageSrc } from '@/utilts'
-import { COUNTRIES, countryName } from '@/countries'
+import { COUNTRIES, isCountryCode, regionName } from '@/countries'
 import ReleaseYears, { ReleaseWindow } from './ReleaseYears'
 import { yearsLabel } from './pick/summary'
 
@@ -54,6 +54,8 @@ export default function Catalog(props: Props) {
   const router = useRouter()
   const { listTitle } = useParams<any>()
   const { query } = useQuery()
+  const searchParams = useSearchParams()
+  const pathname = usePathname()
 
   const scrollKey = `${props.type}-${query || listTitle || 'catalog'}`
 
@@ -270,7 +272,7 @@ export default function Catalog(props: Props) {
     }
 
     const savedCountry = sessionStorage.getItem(`${scrollKey}-country`)
-    if (savedCountry && countryName(savedCountry)) {
+    if (isCountryCode(savedCountry)) {
       setCountry(savedCountry)
       setTempCountry(savedCountry)
     }
@@ -284,7 +286,13 @@ export default function Catalog(props: Props) {
       setTempAnime(true)
     }
 
-    if (savedScrollPosition) {
+    // a country badge (KR) links here as ?country=KR: start fresh with just that filter
+    const linkedCountry = searchParams.get('country')
+    if (isCountryCode(linkedCountry)) {
+      setFilms([])
+      applyGenres([], linkedCountry, false, {})
+      router.replace(pathname, { scroll: false }) // back to the plain URL, the filter lives on in the session
+    } else if (savedScrollPosition) {
       setTimeout(() => {
         window.scrollTo(0, parseFloat(savedScrollPosition))
       }, 200)
@@ -392,9 +400,9 @@ export default function Catalog(props: Props) {
             <button
               onClick={() => applyGenres(selectedGenres, '')}
               className="flex items-center gap-1 rounded-full bg-indigo-700/30 px-2.5 py-0.5 text-xs font-medium text-indigo-100 ring-1 ring-indigo-400/40 hover:opacity-80"
-              aria-label={`Remove ${countryName(country)} filter`}
+              aria-label={`Remove ${regionName(country)} filter`}
             >
-              {countryName(country)}
+              {regionName(country)}
               <span aria-hidden="true">×</span>
             </button>
           )}

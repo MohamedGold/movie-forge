@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { MdPlayArrow, MdStar } from 'react-icons/md'
 import Image from '../Image'
 import MyListButton from '../MyListButton'
+import CountryBadge from '../CountryBadge'
 import TrailerModal from '../TrailerModal'
 
 // The chosen title, big: poster, facts and what to do next
@@ -39,9 +40,11 @@ export default function PickResult({ film, children }: { film: Film; children?: 
       <TrailerModal src={trailer} alternates={moreTrailers} film={film} onHide={() => setTrailer('')} />
       <Link
         href={`/${film.mediaType}/${film.id}`}
-        className="aspect-[2/3] w-40 shrink-0 self-start lg:w-56 overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"
+        className="relative aspect-[2/3] w-40 shrink-0 self-start lg:w-56 overflow-hidden rounded-xl shadow-2xl shadow-indigo-950/60 ring-1 ring-white/10 mobile:w-36 mobile:self-center"
       >
         <Image src={tmdbImageSrc(film.posterPath, 'w342')} alt={film.title} />
+        {/* the full record (loaded above) has the country even for movies */}
+        <CountryBadge codes={film.originCountry ?? detail?.originCountry} className="absolute bottom-2 left-2" />
       </Link>
       <div className="flex min-w-0 flex-col gap-3 mobile:items-center">
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">Tonight you&apos;re watching</p>

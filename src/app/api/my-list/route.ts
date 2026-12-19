@@ -10,7 +10,7 @@ const MAX_ITEMS = 500
 
 type Item = Pick<
   Film,
-  'id' | 'mediaType' | 'title' | 'posterPath' | 'genreIds' | 'rating' | 'views' | 'releaseDate'
+  'id' | 'mediaType' | 'title' | 'posterPath' | 'genreIds' | 'rating' | 'views' | 'releaseDate' | 'originalLanguage' | 'watched'
 >
 type ListDoc = { _id: string; items: Item[]; updatedAt: Date }
 
@@ -32,6 +32,7 @@ const clean = (raw: any): Item | null => {
     rating: num(raw.rating),
     views: num(raw.views),
     releaseDate: str(raw.releaseDate, 20),
+    originalLanguage: str(raw.originalLanguage, 10), // tells anime (ja) from other animation
   }
 }
 
@@ -82,6 +83,22 @@ export const POST = async (req: NextRequest) => {
         }
       )
     }
+  })
+}
+
+// body: { id, mediaType, watched } marks one title as watched or not
+export const PATCH = async (req: NextRequest) => {
+  const body = await req.json().catch(() => null)
+  const id = body?.id
+  const mediaType = body?.mediaType
+  if (!Number.isInteger(id) || (mediaType !== 'movie' && mediaType !== 'tv')) {
+    return NextResponse.json({ error: 'Bad id' }, { status: 400 })
+  }
+  return withUser(async (lists, email) => {
+    await lists.updateOne(
+      { _id: email, items: { $elemMatch: { id, mediaType } } },
+      { $set: { 'items.$.watched': body.watched === true, updatedAt: new Date() } }
+    )
   })
 }
 

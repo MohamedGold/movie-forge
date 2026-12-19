@@ -10,6 +10,7 @@ import Reel from '@/components/pick/Reel'
 import { filtersSummary } from '@/components/pick/summary'
 import TrailerModal from '@/components/TrailerModal'
 import MyListButton from '@/components/MyListButton'
+import CountryBadge, { useCountries } from '@/components/CountryBadge'
 import { useGlobalContext } from '@/app/RootLayout'
 import type { RoomFilm, RoomView } from '@/lib/rooms'
 import { tmdbImageSrc } from '@/utilts'
@@ -390,6 +391,7 @@ export default function Room() {
                     )}
                   </button>
                   <MyListButton film={asFilm(f)} corner="left" />
+                  <RoomCountry film={f} />
                   </div>
                   {/* one line keeps the row even; the whole title shows on hover */}
                   <div className="group relative">
@@ -430,6 +432,27 @@ export default function Room() {
                       Details
                       <MdOpenInNew size={12} />
                     </a>
+                  </div>
+                  {/* a quick feeling before voting; everyone sees the counts */}
+                  <div className="flex items-center justify-center gap-1">
+                    {(['😍', '🔥', '😴'] as const) /* REACTIONS in lib/rooms */.map((emoji) => {
+                      const count = room.reactions?.[f.id]?.[emoji] ?? 0
+                      const on = room.myReactions?.[f.id] === emoji
+                      return (
+                        <button
+                          key={emoji}
+                          onClick={() => act('react', { filmId: f.id, emoji })}
+                          aria-pressed={on}
+                          aria-label={`${emoji} ${count}`}
+                          className={`flex h-7 min-w-9 items-center justify-center gap-0.5 rounded-full px-1.5 text-sm ring-1 transition ${
+                            on ? 'bg-indigo-700/60 ring-indigo-400/60' : 'bg-white/[0.04] ring-white/10 hover:bg-white/10'
+                          }`}
+                        >
+                          <span aria-hidden="true">{emoji}</span>
+                          {count > 0 && <span className="text-xs font-semibold text-white/85">{count}</span>}
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
               )
@@ -533,4 +556,9 @@ export default function Room() {
       )}
     </Container>
   )
+}
+
+// bottom-left of a round's poster (My List and the vote check hold the top corners)
+function RoomCountry({ film }: { film: RoomFilm }) {
+  return <CountryBadge codes={useCountries(film)} className="pointer-events-none absolute bottom-2 left-2" />
 }

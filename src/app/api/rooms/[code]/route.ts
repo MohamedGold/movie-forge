@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import {
   MAX_PLAYERS,
+  REACTIONS,
   SEEN_EVERY_MS,
   chooseCandidates,
   cleanCode,
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   }
 }
 
-// join | start | vote | reveal | again | filters | kick | leave
+// join | start | vote | react | reveal | again | filters | kick | leave
 export async function POST(req: NextRequest, { params }: Ctx) {
   const code = cleanCode(params.code)
   const body = await req.json().catch(() => null)
@@ -115,11 +116,28 @@ export async function POST(req: NextRequest, { params }: Ctx) {
               status: 'voting',
               candidates: films,
               votes: {},
+              reactions: {},
               winnerId: null,
               tiedIds: [],
             },
             $inc: { round: 1 },
           }
+        )
+        break
+      }
+
+      // a quick feeling about one title (😍 🔥 😴); the same one again takes it back
+      case 'react': {
+        const filmId = Number(body?.filmId)
+        const emoji = body?.emoji
+        if (!isPlayer) return fail('Join the room first', 403)
+        if (room.status === 'lobby') return fail('Nothing to react to yet', 409)
+        if (!room.candidates.some((c) => c.id === filmId)) return fail('Bad choice', 400)
+        if (!REACTIONS.includes(emoji)) return fail('Bad reaction', 400)
+        const path = `reactions.${me}.${filmId}`
+        await col.updateOne(
+          { _id: code, round: room.round },
+          room.reactions?.[me]?.[filmId] === emoji ? { $unset: { [path]: '' } } : { $set: { [path]: emoji } }
         )
         break
       }
@@ -155,7 +173,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         }
         await col.updateOne(
           { _id: code },
-          { $set: { filters, status: 'lobby', candidates: [], votes: {}, winnerId: null, tiedIds: [] } }
+          { $set: { filters, status: 'lobby', candidates: [], votes: {}, reactions: {}, winnerId: null, tiedIds: [] } }
         )
         break
       }
